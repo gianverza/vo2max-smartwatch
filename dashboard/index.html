@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Il VO2 max dello smartwatch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: una colonna di lettura (max 1080px); ogni sezione = una domanda, prima il numero poi il grafico. */
+:root {
+  --bg: #F4F5F2;
+  --surface: #FFFFFF;
+  --ink: #15191C;
+  --ink-2: #3D454B;
+  --muted: #5B636A;
+  --line: #DDE1DC;
+  --grid: #EEF0EC;
+  --over: #C2560C;      /* stima più alta del laboratorio */
+  --under: #1D5FD1;     /* stima più bassa del laboratorio */
+  --over-soft: #FBEFE6;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: Inter, "Segoe UI", system-ui, sans-serif;
+  --font-data: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111416; --surface: #1A1E21; --ink: #E9ECEA; --ink-2: #BAC2C8; --muted: #8F989F;
+    --line: #2C3338; --grid: #22282C; --over: #DC7228; --under: #5B88E0; --over-soft: #2A1E15;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111416; --surface: #1A1E21; --ink: #E9ECEA; --ink-2: #BAC2C8; --muted: #8F989F;
+  --line: #2C3338; --grid: #22282C; --over: #DC7228; --under: #5B88E0; --over-soft: #2A1E15;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font: 400 16px/1.55 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 64px;
+}
+.page { max-width: 1080px; margin: 0 auto; display: grid; gap: 56px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; color: var(--ink); }
+h1 { font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.05; font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: clamp(1.4rem, 3vw, 1.85rem); line-height: 1.15; font-weight: 600; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; max-width: 66ch; color: var(--ink-2); }
+a { color: var(--under); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--under); outline-offset: 2px; }
+.eyebrow { font: 500 0.75rem/1 var(--font-data); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.num { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.over { color: var(--over); }
+.under { color: var(--under); }
+
+header.hero { display: grid; gap: 18px; }
+header.hero .lede { font-size: 1.15rem; color: var(--ink-2); }
+
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line);
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.kpi { background: var(--surface); padding: 18px 20px; display: grid; gap: 6px; align-content: start; }
+.kpi .value { font: 600 clamp(1.6rem, 3.4vw, 2.3rem)/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.kpi .label { font-size: 0.85rem; color: var(--muted); line-height: 1.35; }
+.kpi.accent .value { color: var(--over); }
+
+section { display: grid; gap: 20px; }
+section > header { display: grid; gap: 8px; }
+.split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; min-width: 0; }
+.panel > .cap { font-size: 0.82rem; color: var(--muted); margin-top: 10px; }
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { font-family: var(--font-body); fill: var(--muted); font-size: 11px; }
+.chart .axis-title { fill: var(--ink-2); font-size: 11.5px; font-weight: 500; }
+.chart .gridline { stroke: var(--grid); stroke-width: 1; }
+.chart .baseline { stroke: var(--line); stroke-width: 1; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 6px;
+  padding: 7px 9px; font: 500 12px/1.4 var(--font-body); white-space: nowrap; transform: translate(-50%, calc(-100% - 12px));
+  opacity: 0; transition: opacity .12s; z-index: 2; }
+.tip.on { opacity: 1; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.82rem; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+.stats { display: grid; gap: 14px; }
+.stat { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; align-items: baseline;
+  padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.stat:last-child { border-bottom: 0; padding-bottom: 0; }
+.stat .v { font: 600 1.6rem/1 var(--font-display); font-variant-numeric: tabular-nums; min-width: 4.2ch; }
+.stat .t { font-size: 0.9rem; color: var(--ink-2); }
+
+.bars { display: grid; gap: 12px; }
+.bar-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 4.5rem; gap: 12px; align-items: center; font-size: 0.9rem; }
+.bar-row .name { color: var(--ink-2); }
+.bar-row .sub { display: block; font-size: 0.75rem; color: var(--muted); }
+.bar-track { height: 22px; position: relative; border-left: 1px solid var(--line); }
+.bar-fill { position: absolute; left: 0; top: 3px; height: 16px; background: var(--over); border-radius: 0 4px 4px 0; }
+.bar-row .val { font-family: var(--font-data); font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.trio .panel { display: grid; gap: 14px; align-content: start; }
+
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; counter-reset: s; }
+.step { display: grid; gap: 6px; align-content: start; }
+.step .n { font: 600 0.8rem/1 var(--font-data); color: var(--muted); }
+.step p { font-size: 0.92rem; }
+.callout { background: var(--over-soft); border-radius: 10px; padding: 16px 18px; display: grid; gap: 4px; }
+.callout p { color: var(--ink); }
+
+.methods { display: grid; gap: 10px; }
+.m-row { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 14px; align-items: center; font-size: 0.9rem; }
+.m-row .name { color: var(--ink-2); line-height: 1.3; }
+.m-row .name small { display: block; color: var(--muted); font-size: 0.76rem; }
+
+.pipeline { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 6px; align-content: start; position: relative; }
+.stage .tag { font: 500 0.7rem/1 var(--font-data); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.stage h3 { font-size: 0.98rem; }
+.stage p { font-size: 0.82rem; }
+.stage:not(:last-child)::after { content: "→"; position: absolute; right: -10px; top: 50%; transform: translate(50%, -50%);
+  color: var(--muted); font-size: 14px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-weight: 500; color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.05em; }
+td.n, th.n { text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.zen { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 0.86rem; }
+.zen li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 10px; }
+.zen a { color: var(--ink-2); text-decoration-color: var(--line); }
+
+footer { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 24px; font-size: 0.82rem; }
+footer p { color: var(--muted); }
+
+@media (max-width: 860px) {
+  .split, .trio, .steps { grid-template-columns: minmax(0, 1fr); }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pipeline { grid-template-columns: minmax(0, 1fr); }
+  .stage:not(:last-child)::after { content: "↓"; right: 50%; top: auto; bottom: -10px; transform: translate(50%, 50%); }
+  .m-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+@media (max-width: 420px) {
+  .bar-row { grid-template-columns: 5.5rem minmax(0, 1fr) 3.8rem; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
+</style>
+
+</head>
+<body>
+<main class="page">
+  <header class="hero">
+    <span class="eyebrow">Progetto di data engineering · Gianluca Verza</span>
+    <h1>Cosa c’è davvero dietro il VO2 max del tuo smartwatch?</h1>
+    <p class="lede">
+      <span class="num" data-k="totals.tests"></span> test massimali su tapis roulant e
+      <span class="num" data-k="totals.breaths"></span> respiri misurati in laboratorio su
+      <span class="num" data-k="totals.athletes"></span> atleti. Sugli stessi test ho ricostruito la stima che fa un
+      orologio sportivo, usando solo battiti e velocità, e l’ho confrontata con il valore misurato.
+    </p>
+  </header>
+
+  <div class="kpis" role="list">
+    <div class="kpi" role="listitem"><span class="value num" data-k="totals.tests"></span><span class="label">test reali, Università di Malaga, 2008–2018</span></div>
+    <div class="kpi" role="listitem"><span class="value num" data-k="accuracy.n"></span><span class="label">test su cui la stima tipo smartwatch è calcolabile</span></div>
+    <div class="kpi accent" role="listitem"><span class="value num"><span data-k="accuracy.mae" data-f="1"></span></span><span class="label">mL/kg/min: errore medio della stima, in valore assoluto</span></div>
+    <div class="kpi accent" role="listitem"><span class="value num"><span data-k="accuracy.pct_overestimated" data-f="0"></span>%</span><span class="label">dei test in cui la stima è più alta del laboratorio</span></div>
+  </div>
+
+  <section aria-labelledby="s1">
+    <header>
+      <span class="eyebrow">La domanda</span>
+      <h2 id="s1">Laboratorio contro smartwatch: quanto sbaglia la stima?</h2>
+      <p>Ogni punto è un test. Sulla diagonale la stima coincide con il laboratorio; sopra la diagonale la stima è
+        troppo alta, sotto è troppo bassa.</p>
+    </header>
+    <div class="split">
+      <div class="panel">
+        <div class="legend" aria-hidden="true">
+          <span><i class="sw" style="background: var(--over)"></i>Stima troppo alta</span>
+          <span><i class="sw" style="background: var(--under)"></i>Stima troppo bassa</span>
+        </div>
+        <div class="chart" id="scatter"></div>
+        <p class="cap">VO2 max in mL/kg/min. Laboratorio: massima media mobile su 30 secondi. Stima: equazione ACSM +
+          retta battiti–ossigeno estesa alla FC massima stimata dall’età (Tanaka).</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="v num over" data-k="accuracy.bias" data-f="1" data-sign="1"></span><span class="t">mL/kg/min: in media la stima <strong>sovrastima</strong> il valore misurato</span></div>
+        <div class="stat"><span class="v num" data-k="accuracy.mae" data-f="1"></span><span class="t">mL/kg/min di errore medio in valore assoluto (<span class="num" data-k="accuracy.mape" data-f="0"></span>% del valore)</span></div>
+        <div class="stat"><span class="v num"><span data-k="accuracy.pct_within_5" data-f="0"></span>%</span><span class="t">dei test con errore entro ±5 mL/kg/min</span></div>
+        <div class="stat"><span class="v num" data-k="accuracy.r" data-f="2"></span><span class="t">correlazione tra stima e laboratorio: la stima ordina male chi è più allenato</span></div>
+        <div class="stat"><span class="v num" data-k="not_estimable_total"></span><span class="t">test senza stima: troppo pochi tratti di corsa “facile” per tracciare la retta, come un orologio con pochi dati</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s2">
+    <header>
+      <span class="eyebrow">Per chi sbaglia di più</span>
+      <h2 id="s2">Più sei allenato, più la stima si avvicina al vero</h2>
+      <p>Errore medio con segno: quanto la stima supera il valore misurato. Il livello di allenamento è il terzile del
+        VO2 max misurato, calcolato separatamente per uomini e donne.</p>
+    </header>
+    <div class="trio">
+      <div class="panel"><h3>Livello di allenamento</h3><div class="bars" id="b-fitness"></div></div>
+      <div class="panel"><h3>Sesso</h3><div class="bars" id="b-sex"></div></div>
+      <div class="panel"><h3>Età</h3><div class="bars" id="b-age"></div></div>
+    </div>
+    <p class="cap" style="font-size: .82rem; color: var(--muted)">Barre: sovrastima media in mL/kg/min. Sotto ogni
+      gruppo: numero di test e valore misurato medio.</p>
+  </section>
+
+  <section aria-labelledby="s3">
+    <header>
+      <span class="eyebrow">Da dove nasce l’errore</span>
+      <h2 id="s3">L’orologio non misura l’ossigeno: lo deduce in tre passaggi</h2>
+    </header>
+    <div class="steps">
+      <div class="step"><span class="n">PASSO 1</span><h3>Ossigeno dalla velocità</h3><p>L’equazione dell’American College of Sports Medicine traduce la velocità di corsa in ossigeno consumato: 0,2 × velocità in m/min + 3,5.</p></div>
+      <div class="step"><span class="n">PASSO 2</span><h3>Battiti contro ossigeno</h3><p>Nei tratti di corsa facile (sopra 8 km/h, sotto l’85% della FC massima) si traccia la retta che lega i battiti all’ossigeno.</p></div>
+      <div class="step"><span class="n">PASSO 3</span><h3>Estensione al massimo</h3><p>La retta viene prolungata fino alla FC massima stimata dall’età (208 − 0,7 × età): il valore lì è il VO2 max stimato.</p></div>
+    </div>
+    <div class="split">
+      <div class="panel">
+        <div class="legend" aria-hidden="true">
+          <span><i class="sw" style="background: var(--over)"></i>Equazione ACSM</span>
+          <span><i class="sw" style="background: var(--ink-2)"></i>Misurato dall’analizzatore</span>
+        </div>
+        <div class="chart" id="acsm"></div>
+        <p class="cap">Ossigeno medio (mL/kg/min) alla stessa velocità, nei soli tratti usati dalla stima.</p>
+      </div>
+      <div class="stats">
+        <div class="callout">
+          <span class="eyebrow">Il passo 1 sbaglia già</span>
+          <p>A <span class="num" data-k="acsm_low.speed_kmh" data-f="0"></span> km/h la formula attribuisce
+            <span class="num" data-k="acsm_low.acsm_minus_measured" data-f="1" data-sign="1"></span> mL/kg/min in più del
+            misurato; a <span class="num" data-k="acsm_high.speed_kmh" data-f="0"></span> km/h il divario sale a
+            <span class="num" data-k="acsm_high.acsm_minus_measured" data-f="1" data-sign="1"></span>.</p>
+        </div>
+        <p>Due motivi: nella rampa la velocità sale di 1 km/h ogni minuto e il consumo di ossigeno non fa in tempo a
+          stabilizzarsi; questi atleti corrono in modo più economico della popolazione su cui è tarata la formula.
+          L’errore del passo 1 si trascina fino alla stima finale.</p>
+        <div class="stat"><span class="v num" data-k="sensitivity.hrmax_abs_error" data-f="1"></span><span class="t">battiti al minuto: errore medio della FC massima stimata dall’età rispetto a quella reale</span></div>
+        <p>Variando le ipotesi l’errore medio cambia di poco: con pendenza dell’1% (non riportata dal laboratorio)
+          <span class="num" data-k="sensitivity.bias_grade1" data-f="1" data-sign="1"></span>, con la formula 220 − età
+          <span class="num" data-k="sensitivity.bias_fox" data-f="1" data-sign="1"></span> mL/kg/min.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s4">
+    <header>
+      <span class="eyebrow">Scoperta secondaria</span>
+      <h2 id="s4">Anche il “valore vero” va calcolato</h2>
+      <p>Lo stesso test, gli stessi respiri, quattro modi di ricavarne il VO2 max. Il punto è la media su
+        <span class="num" data-k="lab_methods.n"></span> test.</p>
+    </header>
+    <div class="split">
+      <div class="panel">
+        <div class="methods" id="methods"></div>
+        <p class="cap">VO2 max medio in mL/kg/min. L’asse non parte da zero: conta la distanza tra i metodi.</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="v num"><span data-k="lab_methods.pct_spread_3" data-f="0"></span>%</span><span class="t">dei test cambia di 3 mL/kg/min o più solo scegliendo un metodo diverso</span></div>
+        <div class="stat"><span class="v num" data-k="lab_methods.max_gap_breath" data-f="1" data-sign="1"></span><span class="t">mL/kg/min: il caso peggiore tra respiro singolo e media di 30 secondi, sullo stesso atleta</span></div>
+        <p>Il respiro singolo raccoglie anche il rumore della misura. Per questo come riferimento uso la media mobile di
+          30 secondi, la scelta più comune nei laboratori.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s5">
+    <header>
+      <span class="eyebrow">Dietro le quinte</span>
+      <h2 id="s5">La pipeline che produce questi numeri</h2>
+      <p>I test di Malaga vengono rilasciati pochi alla volta, come se arrivassero dal laboratorio giorno per giorno.
+        Il flusso è simulato, i dati sono reali. Ogni esecuzione elabora solo i test nuovi, e rieseguirla non duplica
+        nulla.</p>
+    </header>
+    <div class="pipeline">
+      <div class="stage"><span class="tag">Fonte</span><h3>PhysioNet</h3><p>Download della versione 1.0.1, verifica SHA256 dei file.</p></div>
+      <div class="stage"><span class="tag">Arrivo</span><h3>Laboratorio simulato</h3><p>Una cartella per test, con marcatore di consegna completa.</p></div>
+      <div class="stage"><span class="tag">Bronze</span><h3>Dati grezzi</h3><p>Caricamento in DuckDB, valori intatti e lineage. File rotti in quarantena.</p></div>
+      <div class="stage"><span class="tag">Silver</span><h3>Dati puliti</h3><p>Unità armonizzate, artefatti di FC rimossi, recupero escluso.</p></div>
+      <div class="stage"><span class="tag">Gold</span><h3>Risultati</h3><p>VO2 max misurato, stima, errore. Test dbt a ogni esecuzione.</p></div>
+    </div>
+    <div class="trio">
+      <div class="stat"><span class="v num" data-k="totals.quarantined"></span><span class="t">test in quarantena: VO2 mai registrato. Messi da parte senza fermare la pipeline</span></div>
+      <div class="stat"><span class="v num" data-k="totals.hr_artifacts_removed"></span><span class="t">battiti anomali rimossi (scarto oltre il 20% dalla mediana locale)</span></div>
+      <div class="stat"><span class="v num" data-k="zenodo.datasets"></span><span class="t">dataset aperti catalogati su Zenodo dal connettore settimanale</span></div>
+    </div>
+    <div class="split">
+      <div class="panel">
+        <h3>Registro delle esecuzioni</h3>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Esecuzione</th><th class="n">Pronti</th><th class="n">Caricati</th><th class="n">Quarantena</th><th class="n">Già presenti</th></tr></thead>
+            <tbody id="runs"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Ultimi dataset trovati su Zenodo</h3>
+        <ul class="zen" id="zenodo"></ul>
+        <p class="cap">Solo metadati: ogni formato richiede un adattatore scritto a mano prima di entrare nella pipeline.</p>
+      </div>
+    </div>
+    <p class="cap" style="font-size: .82rem; color: var(--muted)">Python · DuckDB · dbt · Dagster · Docker · GitHub Actions</p>
+  </section>
+
+  <footer>
+    <p><strong>Cosa è e cosa non è.</strong> La stima ricostruisce il <em>metodo</em> con formule scientifiche
+      pubblicate, non l’algoritmo proprietario di un marchio di orologi. Il protocollo è una rampa continua su tapis
+      roulant, diversa da una corsa all’aperto. La pendenza del tapis roulant non è riportata: l’ipotesi principale è 0%.</p>
+    <p><strong>Fonti.</strong> Mongin D., García Romero J., Alvero Cruz J. R. (2021). <em>Treadmill Maximal Exercise
+      Tests from the Exercise Physiology and Human Performance Lab of the University of Malaga</em> (v1.0.1). PhysioNet.
+      <a href="https://doi.org/10.13026/7ezk-j442">doi:10.13026/7ezk-j442</a>. Mongin D. et al. (2021), Research in Sports
+      Medicine, <a href="https://doi.org/10.1080/15438627.2021.1954513">doi:10.1080/15438627.2021.1954513</a>.
+      Tanaka H. et al. (2001), J Am Coll Cardiol. ACSM’s Guidelines for Exercise Testing and Prescription.</p>
+    <p>I dati originali non sono ridistribuiti: qui compaiono solo valori aggregati o derivati, senza identificativi.
+      Aggiornato il <span data-k="generated_date"></span>.</p>
+  </footer>
+</main>
+
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+
+<script id="vo2-data" type="application/json">{"generated_at": "2026-11-26T17:18:03+00:00", "totals": {"tests": 992, "athletes": 857, "breaths": 575087, "quarantined": 11, "measured": 981, "estimated": 745, "hr_artifacts_removed": 959}, "quarantine_reasons": [{"reason": "no_vo2", "n": 11}], "not_estimable": [{"reason": "hr_range_too_narrow", "n": 80}, {"reason": "too_few_points", "n": 63}, {"reason": "non_positive_slope", "n": 50}, {"reason": "no_submax_running_points", "n": 43}], "accuracy": {"n": 745, "bias": 6.96, "mae": 10.03, "rmse": 12.42, "r": 0.272, "mape": 22.3, "pct_within_5": 29.9, "pct_overestimated": 75.4, "mean_lab": 48.4, "mean_est": 55.4}, "scatter": [[49.5, 62.2, "M"], [56.1, 57.2, "M"], [39.5, 57.2, "M"], [60.3, 38.6, "M"], [48.4, 74.6, "M"], [45.5, 36.4, "M"], [55.2, 63.7, "M"], [47.5, 45.4, "M"], [52.5, 38.4, "M"], [45.5, 44.3, "F"], [53.1, 54.8, "M"], [51.1, 55.6, "M"], [50.2, 73.7, "M"], [59.7, 53.5, "M"], [55.1, 63.7, "M"], [48.9, 78.7, "M"], [48.8, 44.5, "M"], [56.2, 53.2, "M"], [46.7, 50.3, "M"], [51.2, 73.5, "M"], [57.5, 50.6, "M"], [50.3, 52.5, "M"], [47.4, 51.2, "F"], [55.6, 60.6, "M"], [45.6, 59.9, "M"], [42.0, 43.2, "M"], [58.7, 59.8, "M"], [57.7, 36.5, "M"], [61.4, 47.0, "M"], [52.9, 54.1, "M"], [59.6, 67.0, "M"], [46.5, 42.9, "M"], [46.3, 51.9, "M"], [40.2, 70.3, "M"], [29.9, 46.7, "M"], [54.8, 57.4, "M"], [40.3, 41.6, "M"], [40.5, 61.3, "M"], [43.6, 59.0, "M"], [44.9, 55.9, "M"], [41.5, 65.0, "M"], [54.1, 49.4, "M"], [42.9, 59.0, "M"], [48.2, 49.5, "M"], [49.9, 61.1, "M"], [53.5, 53.6, "M"], [52.1, 52.9, "M"], [58.2, 55.2, "M"], [54.0, 67.0, "M"], [40.4, 55.6, "M"], [36.5, 60.6, "M"], [46.2, 60.0, "M"], [40.3, 59.6, "M"], [31.0, 39.9, "M"], [41.3, 56.7, "M"], [57.4, 70.2, "M"], [31.1, 57.2, "M"], [52.8, 63.4, "M"], [21.3, 74.0, "M"], [43.1, 41.3, "M"], [42.2, 55.0, "M"], [45.5, 48.3, "M"], [55.1, 70.7, "M"], [39.1, 59.0, "M"], [52.6, 45.9, "M"], [37.5, 55.6, "M"], [55.0, 55.9, "M"], [45.2, 52.4, "M"], [44.0, 48.9, "M"], [58.5, 54.0, "M"], [46.5, 57.8, "M"], [36.0, 52.9, "M"], [52.8, 58.3, "M"], [51.2, 54.8, "M"], [54.8, 52.0, "M"], [54.2, 35.2, "M"], [45.0, 61.0, "M"], [63.1, 36.1, "M"], [38.4, 66.7, "M"], [50.3, 57.9, "M"], [49.0, 49.7, "M"], [49.6, 56.8, "M"], [54.6, 73.4, "M"], [40.6, 58.3, "M"], [39.4, 47.5, "F"], [40.9, 49.5, "M"], [47.4, 51.1, "M"], [58.2, 57.0, "M"], [51.9, 41.1, "M"], [61.6, 66.1, "M"], [42.6, 52.7, "M"], [54.8, 61.5, "M"], [54.1, 52.1, "M"], [59.2, 51.0, "M"], [37.3, 49.6, "M"], [43.0, 38.7, "F"], [30.0, 39.6, "M"], [48.8, 53.3, "M"], [44.2, 58.1, "F"], [35.6, 50.6, "F"], [56.3, 54.9, "M"], [44.2, 57.3, "M"], [58.5, 72.6, "F"], [35.6, 44.9, "F"], [69.2, 37.3, "M"], [59.5, 50.8, "M"], [44.1, 62.2, "M"], [29.4, 41.5, "M"], [45.2, 63.6, "M"], [58.5, 85.1, "M"], [50.0, 56.0, "M"], [39.6, 49.0, "M"], [57.6, 57.3, "M"], [53.0, 54.2, "M"], [34.7, 41.3, "M"], [54.5, 45.7, "M"], [49.7, 58.2, "M"], [55.4, 39.4, "M"], [48.6, 46.5, "F"], [51.3, 74.5, "M"], [46.2, 74.1, "M"], [48.9, 43.7, "M"], [49.5, 52.9, "M"], [54.5, 48.0, "M"], [53.4, 74.1, "M"], [49.7, 64.3, "M"], [51.9, 54.3, "M"], [52.9, 53.6, "M"], [46.1, 33.2, "M"], [30.4, 37.1, "F"], [51.9, 63.9, "M"], [43.8, 54.0, "M"], [44.1, 51.6, "M"], [58.2, 46.2, "M"], [53.6, 58.6, "M"], [46.5, 41.8, "M"], [51.0, 68.5, "M"], [41.8, 57.8, "M"], [44.0, 53.8, "M"], [36.5, 52.9, "M"], [43.5, 58.4, "M"], [41.6, 48.8, "M"], [42.1, 59.9, "M"], [61.5, 54.4, "M"], [40.5, 56.1, "M"], [40.1, 58.9, "F"], [54.1, 76.8, "M"], [58.6, 51.5, "M"], [54.5, 69.4, "M"], [57.9, 55.4, "M"], [52.0, 68.5, "M"], [37.2, 61.5, "M"], [72.4, 80.2, "M"], [46.3, 50.8, "M"], [51.6, 60.0, "M"], [52.8, 47.8, "M"], [52.3, 59.0, "M"], [55.4, 48.3, "M"], [51.9, 53.8, "M"], [45.9, 58.6, "M"], [47.4, 46.5, "M"], [48.5, 63.4, "M"], [64.1, 54.4, "M"], [65.6, 62.5, "M"], [47.4, 66.6, "M"], [53.5, 66.6, "M"], [47.8, 54.1, "M"], [51.0, 61.0, "M"], [46.9, 67.6, "M"], [50.9, 56.9, "M"], [36.4, 49.5, "M"], [44.5, 65.9, "M"], [58.0, 48.4, "M"], [64.6, 57.0, "M"], [44.6, 48.9, "M"], [56.3, 64.0, "M"], [45.1, 58.0, "F"], [49.3, 56.0, "M"], [40.9, 54.3, "M"], [51.0, 52.0, "M"], [51.1, 56.2, "M"], [40.7, 50.9, "F"], [43.1, 44.6, "M"], [52.2, 43.1, "M"], [50.5, 63.4, "M"], [57.5, 50.4, "M"], [49.7, 54.5, "M"], [55.5, 50.9, "M"], [52.9, 45.7, "F"], [50.7, 53.0, "M"], [54.3, 66.3, "M"], [50.3, 49.6, "M"], [50.2, 48.6, "M"], [40.4, 60.9, "M"], [58.3, 55.4, "F"], [44.7, 58.0, "M"], [49.7, 49.6, "M"], [56.0, 66.5, "M"], [54.8, 61.2, "M"], [53.4, 76.8, "M"], [37.2, 46.8, "M"], [48.8, 55.8, "M"], [48.5, 64.5, "M"], [41.5, 64.9, "M"], [58.6, 50.6, "M"], [41.0, 50.6, "M"], [56.2, 61.6, "M"], [56.5, 62.5, "M"], [47.0, 48.3, "M"], [40.7, 50.8, "F"], [52.7, 65.4, "M"], [37.3, 57.1, "M"], [41.7, 45.8, "M"], [57.6, 72.2, "M"], [48.3, 43.9, "M"], [37.2, 43.7, "M"], [35.1, 50.4, "M"], [33.9, 52.1, "M"], [60.5, 56.3, "M"], [49.0, 65.7, "M"], [54.1, 68.3, "M"], [60.0, 60.7, "M"], [29.0, 46.6, "M"], [58.1, 51.0, "M"], [41.5, 42.9, "M"], [59.1, 50.1, "M"], [52.5, 54.5, "M"], [50.0, 59.3, "M"], [56.5, 69.1, "M"], [44.2, 70.1, "M"], [49.1, 59.6, "M"], [39.4, 58.7, "F"], [48.2, 54.5, "M"], [46.2, 58.4, "M"], [38.1, 60.4, "M"], [46.5, 55.8, "M"], [41.4, 53.1, "M"], [46.8, 54.1, "M"], [47.9, 63.0, "M"], [45.4, 47.8, "M"], [48.7, 60.6, "M"], [57.2, 68.7, "M"], [47.2, 68.6, "M"], [50.5, 80.5, "M"], [39.7, 60.0, "M"], [51.3, 57.3, "M"], [54.6, 44.5, "M"], [46.1, 50.6, "M"], [36.6, 53.1, "M"], [47.8, 52.7, "M"], [63.1, 82.3, "M"], [38.7, 39.6, "F"], [51.8, 45.0, "M"], [66.1, 59.8, "M"], [34.9, 40.6, "M"], [48.2, 54.3, "M"], [53.3, 54.1, "M"], [34.4, 61.7, "M"], [24.3, 53.4, "F"], [58.0, 53.2, "M"], [50.5, 52.5, "M"], [55.2, 61.9, "M"], [45.2, 55.7, "M"], [51.5, 44.8, "M"], [37.3, 47.1, "M"], [46.5, 43.6, "M"], [53.5, 61.9, "M"], [60.4, 58.2, "M"], [49.1, 46.3, "M"], [36.0, 47.8, "M"], [49.5, 55.5, "M"], [49.3, 42.8, "M"], [41.0, 50.2, "F"], [32.0, 47.5, "F"], [55.0, 69.7, "M"], [55.7, 66.6, "M"], [60.2, 51.7, "M"], [44.6, 50.8, "M"], [58.5, 74.5, "M"], [41.7, 51.5, "F"], [48.7, 47.5, "M"], [48.9, 60.7, "M"], [56.8, 55.9, "M"], [35.7, 59.6, "M"], [43.8, 68.8, "M"], [62.4, 56.0, "M"], [39.9, 65.6, "M"], [61.4, 42.6, "M"], [51.4, 61.9, "M"], [57.0, 52.9, "M"], [51.3, 51.4, "M"], [47.5, 54.3, "M"], [51.6, 61.1, "M"], [40.1, 70.9, "F"], [54.6, 65.5, "M"], [54.2, 54.1, "M"], [42.2, 50.3, "M"], [47.1, 42.6, "M"], [40.8, 61.7, "M"], [43.7, 55.7, "F"], [50.7, 63.4, "M"], [41.6, 48.6, "M"], [34.8, 60.9, "M"], [36.9, 43.1, "M"], [40.2, 58.9, "M"], [58.7, 53.4, "M"], [53.4, 57.7, "M"], [51.4, 52.8, "M"], [47.4, 46.6, "M"], [48.9, 47.2, "M"], [47.9, 51.9, "M"], [62.8, 65.9, "M"], [63.2, 66.5, "M"], [45.0, 37.3, "F"], [40.4, 44.1, "M"], [52.6, 55.5, "M"], [42.0, 59.8, "M"], [49.0, 40.7, "M"], [34.4, 62.1, "M"], [44.9, 69.3, "M"], [50.4, 50.3, "M"], [43.1, 46.1, "M"], [48.4, 57.0, "M"], [54.0, 66.4, "M"], [42.7, 50.2, "M"], [39.8, 51.0, "F"], [33.2, 43.4, "F"], [40.5, 54.2, "M"], [53.2, 64.5, "M"], [41.8, 54.4, "F"], [40.3, 55.4, "M"], [50.9, 59.9, "M"], [50.2, 62.3, "M"], [42.8, 48.6, "M"], [39.2, 54.0, "M"], [51.2, 64.4, "M"], [60.9, 69.6, "M"], [55.8, 53.4, "M"], [38.4, 45.3, "M"], [46.6, 51.4, "M"], [49.7, 63.0, "M"], [51.8, 55.4, "M"], [44.2, 60.4, "M"], [45.1, 63.3, "M"], [64.4, 48.0, "M"], [43.7, 54.2, "M"], [41.0, 45.5, "M"], [61.6, 64.0, "M"], [33.7, 50.4, "M"], [36.6, 55.8, "M"], [50.8, 42.9, "M"], [57.7, 58.6, "M"], [47.8, 44.6, "M"], [66.5, 60.4, "M"], [45.9, 56.0, "M"], [45.2, 49.2, "M"], [54.0, 82.3, "M"], [45.7, 51.1, "M"], [43.8, 55.8, "M"], [37.6, 36.5, "M"], [52.2, 68.4, "M"], [37.5, 64.6, "M"], [43.0, 59.9, "M"], [51.2, 52.7, "M"], [52.8, 66.7, "M"], [37.3, 37.4, "M"], [44.2, 72.7, "M"], [30.6, 50.0, "F"], [37.8, 39.1, "M"], [53.0, 71.0, "M"], [51.1, 60.2, "M"], [54.1, 61.7, "M"], [50.0, 43.2, "M"], [55.4, 68.9, "M"], [60.9, 59.1, "M"], [50.4, 45.6, "M"], [47.4, 71.6, "F"], [46.6, 49.4, "M"], [58.2, 66.5, "M"], [46.3, 62.1, "M"], [45.2, 48.4, "F"], [51.1, 60.1, "M"], [66.1, 58.0, "M"], [52.8, 57.0, "M"], [49.3, 72.1, "M"], [40.3, 59.9, "F"], [26.1, 38.4, "M"], [56.1, 51.4, "M"], [36.7, 55.5, "M"], [41.4, 62.2, "M"], [61.3, 54.7, "M"], [36.5, 47.1, "M"], [41.3, 56.6, "F"], [50.5, 62.1, "M"], [55.6, 60.1, "M"], [44.3, 36.7, "M"], [49.9, 63.8, "M"], [59.4, 49.6, "M"], [48.8, 69.5, "M"], [42.7, 48.3, "M"], [52.3, 69.5, "M"], [41.8, 46.4, "F"], [56.7, 62.8, "M"], [57.2, 69.2, "M"], [40.8, 41.8, "F"], [52.5, 53.0, "M"], [41.1, 50.3, "M"], [39.1, 54.8, "M"], [46.0, 43.9, "M"], [48.9, 51.1, "M"], [52.1, 52.3, "M"], [53.1, 76.4, "M"], [49.1, 58.0, "M"], [39.3, 46.4, "M"], [41.5, 44.0, "M"], [52.2, 69.4, "M"], [43.0, 44.4, "F"], [39.6, 59.9, "M"], [45.1, 58.5, "M"], [48.7, 41.3, "M"], [45.5, 53.1, "M"], [47.3, 52.8, "M"], [44.4, 55.2, "M"], [41.9, 47.0, "M"], [50.7, 49.6, "M"], [42.8, 42.3, "F"], [48.2, 54.1, "M"], [47.6, 48.3, "F"], [49.1, 68.5, "M"], [51.3, 45.6, "M"], [51.7, 64.9, "M"], [57.0, 55.6, "M"], [49.2, 66.0, "M"], [54.9, 71.0, "M"], [48.7, 51.1, "M"], [42.1, 54.9, "M"], [62.7, 69.1, "M"], [44.6, 45.1, "M"], [49.4, 55.8, "M"], [40.2, 56.1, "M"], [49.6, 44.9, "F"], [58.3, 53.5, "M"], [51.5, 77.0, "M"], [43.3, 58.2, "M"], [50.0, 58.1, "M"], [39.4, 47.5, "M"], [48.3, 54.1, "M"], [61.9, 58.6, "M"], [44.2, 51.8, "M"], [46.6, 53.5, "M"], [45.8, 50.6, "M"], [39.6, 49.6, "F"], [46.3, 49.0, "M"], [42.6, 66.8, "M"], [48.2, 58.9, "M"], [56.4, 56.1, "M"], [50.9, 48.2, "M"], [66.8, 74.7, "M"], [36.2, 56.8, "F"], [43.4, 47.8, "M"], [48.3, 53.7, "M"], [44.8, 48.7, "M"], [61.6, 62.4, "M"], [56.7, 48.1, "M"], [50.7, 57.1, "M"], [49.9, 63.6, "M"], [38.0, 40.5, "M"], [57.6, 46.9, "M"], [57.8, 52.7, "M"], [61.7, 54.5, "M"], [56.9, 62.4, "M"], [34.2, 55.0, "F"], [51.2, 56.3, "M"], [48.1, 52.9, "M"], [50.1, 57.6, "M"], [41.5, 54.6, "M"], [52.3, 47.9, "M"], [67.1, 60.3, "M"], [62.0, 54.2, "M"], [45.1, 48.7, "M"], [55.2, 60.8, "M"], [49.1, 59.7, "M"], [53.0, 56.7, "M"], [41.2, 50.7, "M"], [47.9, 42.2, "F"], [57.7, 55.0, "M"], [54.6, 54.0, "M"], [49.8, 52.2, "M"], [51.7, 55.5, "M"], [72.5, 45.3, "M"], [50.1, 45.2, "M"], [71.4, 61.7, "M"], [48.8, 66.1, "M"], [45.9, 67.5, "M"], [43.4, 67.6, "F"], [42.3, 42.2, "M"], [51.2, 58.1, "M"], [38.6, 60.5, "F"], [51.4, 53.2, "M"], [48.0, 72.4, "F"], [37.4, 47.6, "F"], [48.8, 60.6, "F"], [55.6, 54.5, "M"], [44.4, 56.9, "M"], [55.1, 65.0, "M"], [50.0, 48.1, "M"], [59.8, 46.0, "M"], [61.1, 69.0, "M"], [47.1, 61.4, "M"], [42.2, 42.5, "M"], [37.9, 55.5, "M"], [44.6, 63.3, "M"], [39.3, 55.8, "M"], [47.5, 69.5, "M"], [62.7, 54.8, "M"], [54.2, 62.8, "M"], [38.2, 50.5, "F"], [54.3, 58.1, "M"], [47.9, 50.2, "M"], [50.5, 50.3, "M"], [47.8, 52.8, "M"], [46.5, 70.0, "M"], [41.5, 49.4, "F"], [46.8, 54.0, "M"], [43.2, 45.8, "M"], [37.5, 58.7, "M"], [65.2, 59.7, "M"], [47.1, 69.8, "M"], [43.9, 33.4, "F"], [38.3, 58.9, "M"], [49.1, 63.7, "M"], [55.8, 65.0, "M"], [55.1, 43.5, "M"], [57.6, 68.9, "M"], [53.0, 50.2, "M"], [47.4, 58.8, "M"], [41.7, 53.4, "M"], [52.1, 59.8, "M"], [57.0, 67.2, "M"], [34.2, 50.4, "M"], [55.0, 51.1, "M"], [55.3, 48.7, "M"], [45.0, 50.9, "M"], [58.7, 54.7, "M"], [43.3, 54.7, "M"], [57.7, 73.2, "M"], [38.0, 49.5, "M"], [48.1, 57.9, "M"], [44.9, 55.5, "M"], [39.6, 54.6, "M"], [57.0, 74.9, "M"], [45.8, 54.1, "M"], [30.7, 46.7, "M"], [56.2, 56.7, "M"], [43.8, 53.5, "M"], [45.9, 50.0, "M"], [47.8, 55.5, "M"], [39.2, 47.1, "M"], [51.9, 47.4, "M"], [55.7, 53.4, "M"], [56.0, 52.3, "M"], [48.2, 53.1, "M"], [48.1, 58.0, "M"], [49.0, 58.1, "M"], [48.9, 61.5, "M"], [44.8, 52.9, "M"], [33.1, 43.9, "M"], [37.2, 42.2, "M"], [53.3, 75.6, "F"], [57.8, 59.3, "M"], [43.2, 56.8, "M"], [45.3, 56.0, "M"], [48.7, 64.7, "M"], [58.6, 49.6, "M"], [49.5, 62.8, "M"], [53.7, 63.0, "M"], [41.8, 47.4, "M"], [47.5, 60.0, "M"], [41.1, 54.0, "M"], [50.3, 64.8, "M"], [44.5, 52.6, "F"], [45.0, 81.3, "M"], [54.5, 56.7, "M"], [44.8, 49.8, "M"], [55.0, 57.3, "M"], [46.3, 55.6, "M"], [50.7, 64.2, "M"], [54.2, 36.5, "M"], [50.3, 45.6, "F"], [46.4, 50.7, "M"], [49.5, 62.9, "M"], [43.6, 40.0, "M"], [52.1, 49.5, "M"], [41.5, 41.6, "F"], [32.5, 42.8, "M"], [62.8, 63.7, "M"], [64.4, 69.9, "M"], [46.0, 57.8, "M"], [55.9, 52.4, "M"], [44.6, 50.0, "M"], [59.8, 67.4, "M"], [51.3, 59.1, "M"], [46.6, 38.4, "M"], [37.4, 47.9, "F"], [39.5, 60.9, "M"], [60.7, 50.0, "M"], [40.3, 44.1, "M"], [46.0, 57.5, "M"], [45.0, 52.6, "M"], [49.4, 60.2, "M"], [42.1, 65.0, "M"], [47.5, 59.0, "M"], [46.7, 54.4, "M"], [48.7, 50.8, "M"], [46.7, 55.5, "M"], [35.0, 49.9, "M"], [39.7, 35.2, "M"], [53.2, 42.5, "M"], [57.5, 65.0, "M"], [40.4, 54.9, "M"], [56.0, 68.4, "M"], [44.1, 48.6, "F"], [63.0, 69.3, "M"], [50.5, 59.4, "M"], [35.8, 70.7, "M"], [53.0, 56.7, "M"], [48.9, 72.1, "M"], [52.7, 65.8, "M"], [52.3, 48.7, "M"], [52.0, 52.8, "M"], [47.5, 56.8, "M"], [46.9, 45.1, "M"], [41.9, 49.2, "F"], [48.3, 58.1, "M"], [41.8, 43.4, "F"], [46.7, 49.2, "M"], [53.2, 62.4, "F"], [44.2, 54.1, "M"], [37.9, 47.0, "F"], [44.5, 44.8, "M"], [48.7, 57.8, "M"], [41.0, 52.7, "M"], [49.6, 40.0, "F"], [49.5, 45.4, "M"], [56.5, 55.5, "M"], [58.9, 57.7, "M"], [40.1, 44.8, "M"], [57.2, 72.0, "M"], [43.1, 66.1, "M"], [42.2, 46.3, "F"], [42.0, 42.4, "F"], [41.8, 65.4, "M"], [39.1, 62.5, "M"], [48.8, 52.7, "M"], [52.9, 39.0, "M"], [57.2, 56.1, "M"], [52.5, 49.6, "M"], [58.1, 56.2, "M"], [53.1, 59.6, "M"], [42.4, 69.1, "M"], [41.6, 51.2, "M"], [49.0, 47.9, "M"], [61.5, 76.3, "M"], [36.1, 64.1, "F"], [41.5, 58.0, "M"], [53.0, 62.9, "M"], [43.1, 40.0, "F"], [54.9, 65.4, "M"], [44.0, 45.8, "M"], [64.5, 44.5, "M"], [52.8, 51.1, "M"], [47.4, 58.4, "M"], [36.5, 50.0, "M"], [55.6, 50.0, "M"], [40.4, 51.3, "M"], [43.5, 56.4, "M"], [56.1, 64.2, "M"], [49.9, 49.9, "M"], [50.2, 63.1, "M"], [40.0, 64.4, "M"], [52.9, 52.0, "M"], [38.1, 52.6, "M"], [35.5, 45.8, "M"], [45.7, 41.0, "M"], [67.2, 67.4, "M"], [59.2, 71.5, "M"], [48.7, 53.4, "M"], [56.4, 65.4, "M"], [47.6, 61.5, "M"], [57.5, 66.5, "M"], [44.5, 44.3, "F"], [40.3, 59.8, "M"], [46.2, 54.4, "M"], [53.8, 45.9, "M"], [41.4, 47.8, "M"], [47.1, 48.1, "M"], [54.5, 46.1, "M"], [54.5, 61.6, "M"], [54.2, 49.2, "M"], [44.0, 55.6, "M"], [54.2, 50.7, "M"], [54.2, 49.7, "M"], [42.8, 39.7, "M"], [52.5, 45.1, "M"], [43.4, 66.1, "M"], [47.2, 61.5, "M"], [35.2, 48.9, "M"], [46.9, 51.2, "M"], [48.1, 77.5, "M"], [48.2, 62.4, "M"], [38.8, 44.2, "M"], [29.0, 47.0, "F"], [47.2, 44.5, "M"], [41.6, 75.6, "F"], [43.9, 55.4, "M"], [49.5, 52.7, "M"], [47.6, 40.5, "M"], [61.0, 71.1, "M"], [45.0, 63.0, "F"], [48.8, 42.2, "M"], [63.6, 59.7, "M"], [65.7, 43.4, "M"], [39.9, 51.3, "M"], [54.8, 52.5, "M"], [56.5, 76.2, "M"], [40.8, 50.5, "M"], [39.1, 51.6, "M"], [49.0, 55.2, "M"], [48.5, 56.3, "F"], [35.6, 51.5, "F"], [32.5, 51.7, "M"], [56.8, 59.9, "M"], [53.1, 36.1, "M"], [34.6, 52.0, "M"], [48.6, 45.1, "M"], [51.5, 64.6, "M"], [59.9, 43.8, "M"], [46.1, 40.8, "M"], [38.2, 40.5, "M"], [48.8, 55.6, "M"], [51.9, 65.1, "M"], [59.2, 64.2, "M"], [40.6, 60.9, "M"], [55.3, 61.4, "M"], [45.4, 43.3, "M"]], "by_fitness": [{"level": "basso", "n": 205, "bias": 13.36, "mae": 13.57, "mean_lab": 39.5}, {"level": "medio", "n": 264, "bias": 7.7, "mae": 9.2, "mean_lab": 47.7}, {"level": "alto", "n": 276, "bias": 1.51, "mae": 8.2, "mean_lab": 55.7}], "by_sex": [{"sex": "F", "n": 72, "bias": 9.33, "mae": 11.12, "mean_lab": 42.2}, {"sex": "M", "n": 673, "bias": 6.71, "mae": 9.91, "mean_lab": 49.1}], "by_age": [{"age_group": "<20", "n": 158, "bias": 3.57, "mae": 8.0, "hrmax_error": 1.2}, {"age_group": "20-29", "n": 298, "bias": 8.7, "mae": 10.86, "hrmax_error": 3.2}, {"age_group": "30-39", "n": 175, "bias": 7.06, "mae": 10.51, "hrmax_error": -0.3}, {"age_group": "40+", "n": 114, "bias": 6.98, "mae": 9.94, "hrmax_error": 0.2}], "sensitivity": {"bias_main": 6.96, "mae_main": 10.03, "bias_grade1": 9.3, "mae_grade1": 11.49, "bias_fox": 8.29, "mae_fox": 10.84, "hrmax_abs_error": 6.8}, "acsm_check": [{"speed_kmh": 8.0, "n_breaths": 12944, "vo2_acsm": 30.5, "vo2_measured": 27.5, "acsm_minus_measured": 3.0}, {"speed_kmh": 9.0, "n_breaths": 21116, "vo2_acsm": 33.3, "vo2_measured": 30.8, "acsm_minus_measured": 2.5}, {"speed_kmh": 10.0, "n_breaths": 20683, "vo2_acsm": 36.8, "vo2_measured": 33.5, "acsm_minus_measured": 3.3}, {"speed_kmh": 11.0, "n_breaths": 16940, "vo2_acsm": 40.1, "vo2_measured": 35.7, "acsm_minus_measured": 4.4}, {"speed_kmh": 12.0, "n_breaths": 12594, "vo2_acsm": 43.3, "vo2_measured": 37.7, "acsm_minus_measured": 5.6}, {"speed_kmh": 13.0, "n_breaths": 8129, "vo2_acsm": 46.6, "vo2_measured": 40.0, "acsm_minus_measured": 6.6}, {"speed_kmh": 14.0, "n_breaths": 4728, "vo2_acsm": 50.0, "vo2_measured": 42.1, "acsm_minus_measured": 7.9}, {"speed_kmh": 15.0, "n_breaths": 2852, "vo2_acsm": 53.3, "vo2_measured": 44.2, "acsm_minus_measured": 9.1}, {"speed_kmh": 16.0, "n_breaths": 1601, "vo2_acsm": 56.6, "vo2_measured": 45.9, "acsm_minus_measured": 10.7}, {"speed_kmh": 17.0, "n_breaths": 901, "vo2_acsm": 59.9, "vo2_measured": 48.4, "acsm_minus_measured": 11.5}, {"speed_kmh": 18.0, "n_breaths": 751, "vo2_acsm": 63.1, "vo2_measured": 49.8, "acsm_minus_measured": 13.3}, {"speed_kmh": 19.0, "n_breaths": 406, "vo2_acsm": 66.6, "vo2_measured": 50.4, "acsm_minus_measured": 16.2}, {"speed_kmh": 20.0, "n_breaths": 128, "vo2_acsm": 69.6, "vo2_measured": 54.4, "acsm_minus_measured": 15.2}], "lab_methods": {"n": 981, "breath_max": 48.88, "breaths_15": 47.3, "seconds_30": 46.95, "last_10": 45.44, "median_gap_breath": 1.52, "p90_gap_breath": 3.56, "max_gap_breath": 16.39, "median_gap_last10": 0.71, "pct_spread_3": 45.3}, "runs": [{"started": "2026-11-26 18:09", "found": 992, "loaded": 0, "quarantined": 0, "skipped": 992}, {"started": "2026-11-26 18:05", "found": 992, "loaded": 492, "quarantined": 0, "skipped": 500}, {"started": "2026-11-26 18:04", "found": 500, "loaded": 490, "quarantined": 0, "skipped": 10}, {"started": "2026-11-26 18:01", "found": 10, "loaded": 5, "quarantined": 0, "skipped": 5}, {"started": "2026-11-26 18:01", "found": 5, "loaded": 0, "quarantined": 0, "skipped": 5}, {"started": "2026-11-26 18:01", "found": 5, "loaded": 5, "quarantined": 0, "skipped": 0}], "zenodo": {"datasets": 25, "latest": [{"date": "2026-11-13", "title": "Higher VO2max Delays Substrate Switching and Shifts the Crossover Point to Greater Oxygen Uptake During Incremental Exercise", "license": "cc-by-4.0", "url": "https://zenodo.org/records/24190482"}, {"date": "2026-10-14", "title": "IRONMAN personal race data: Hawaii 2022 World Championship and Barcelona 2019 - v2.2 including code", "license": "cc-by-4.0", "url": "https://zenodo.org/records/23359746"}, {"date": "2026-06-23", "title": "Dataset: Sleep Quality and Perceived Recovery During a Competitive Season in French Professional Ice Hockey Players", "license": "cc-by-4.0", "url": "https://zenodo.org/records/20811520"}, {"date": "2026-05-31", "title": "CORRELATION ANALYSIS OF PHYSICAL QUALITIES AND FUNCTIONAL CAPACITIES DEVELOPMENT IN ACYCLIC SPORTS", "license": "cc-by-4.0", "url": "https://zenodo.org/records/20473355"}, {"date": "2026-05-08", "title": "Raw data of paper entitled: \"Temporal behavior of exercise oscillatory ventilation and respiratory muscle performance in patients with heart failure\"", "license": "cc-by-4.0", "url": "https://zenodo.org/records/20084189"}]}}</script>
+<script>
+(function () {
+  "use strict";
+  const D = JSON.parse(document.getElementById("vo2-data").textContent);
+  const NS = "http://www.w3.org/2000/svg";
+  const nf = (v, d) => v == null ? "–" : Number(v).toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const signed = (v, d) => (v > 0 ? "+" : v < 0 ? "−" : "") + nf(Math.abs(v), d);
+
+  // Valori derivati usati nel testo
+  D.not_estimable_total = (D.not_estimable || []).reduce((s, r) => s + r.n, 0);
+  D.generated_date = new Date(D.generated_at).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
+  const ac = D.acsm_check || [];
+  D.acsm_low = ac[0] || {};
+  D.acsm_high = ac.filter(r => r.n_breaths >= 500).slice(-1)[0] || ac[ac.length - 1] || {};
+
+  const get = k => k.split(".").reduce((o, p) => (o == null ? o : o[p]), D);
+  document.querySelectorAll("[data-k]").forEach(el => {
+    const v = get(el.dataset.k);
+    const d = el.dataset.f != null ? +el.dataset.f : 0;
+    el.textContent = typeof v === "number" ? (el.dataset.sign ? signed(v, d) : nf(v, d)) : (v ?? "–");
+  });
+
+  const tip = document.getElementById("tip");
+  function showTip(html, x, y) { tip.innerHTML = html; tip.style.left = x + "px"; tip.style.top = y + "px"; tip.classList.add("on"); }
+  function hideTip() { tip.classList.remove("on"); }
+  function pagePos(svg, x, y) {
+    const pt = svg.createSVGPoint(); pt.x = x; pt.y = y;
+    const p = pt.matrixTransform(svg.getScreenCTM());
+    return [p.x + window.scrollX, p.y + window.scrollY];
+  }
+  function el(name, attrs, parent) {
+    const e = document.createElementNS(NS, name);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function text(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x, y }, attrs || {}), parent); t.textContent = s; return t; }
+  const niceTicks = (lo, hi, step) => { const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(v); return out; };
+
+  // ---------- Grafico a dispersione: laboratorio vs stima ----------
+  (function scatter() {
+    const pts = D.scatter || [];
+    if (!pts.length) return;
+    const W = 560, H = 460, m = { l: 48, r: 14, t: 12, b: 44 };
+    const all = pts.flatMap(p => [p[0], p[1]]);
+    const lo = Math.floor(Math.min(...all) / 10) * 10, hi = Math.ceil(Math.max(...all) / 10) * 10;
+    const sx = v => m.l + (v - lo) / (hi - lo) * (W - m.l - m.r);
+    const sy = v => H - m.b - (v - lo) / (hi - lo) * (H - m.t - m.b);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
+      "aria-label": `Dispersione di ${pts.length} test: VO2 max misurato contro stimato` }, document.getElementById("scatter"));
+    niceTicks(lo, hi, 10).forEach(v => {
+      el("line", { x1: m.l, x2: W - m.r, y1: sy(v), y2: sy(v), class: "gridline" }, svg);
+      el("line", { y1: m.t, y2: H - m.b, x1: sx(v), x2: sx(v), class: "gridline" }, svg);
+      text(svg, m.l - 8, sy(v) + 4, v, { "text-anchor": "end" });
+      text(svg, sx(v), H - m.b + 16, v, { "text-anchor": "middle" });
+    });
+    el("line", { x1: sx(lo), y1: sy(lo), x2: sx(hi), y2: sy(hi), stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "4 4" }, svg);
+    text(svg, sx(hi) - 4, sy(hi) + 16, "stima = laboratorio", { "text-anchor": "end", class: "axis-title" });
+    text(svg, (m.l + W - m.r) / 2, H - 6, "VO2 max misurato in laboratorio", { "text-anchor": "middle", class: "axis-title" });
+    text(svg, 0, 0, "VO2 max stimato tipo smartwatch", { class: "axis-title", "text-anchor": "middle",
+      transform: `translate(12 ${(m.t + H - m.b) / 2}) rotate(-90)` });
+    const g = el("g", {}, svg);
+    pts.forEach(p => el("circle", { cx: sx(p[0]), cy: sy(p[1]), r: 3.2,
+      fill: p[1] >= p[0] ? "var(--over)" : "var(--under)", "fill-opacity": 0.72,
+      stroke: "var(--surface)", "stroke-width": 0.8 }, g));
+    const ring = el("circle", { r: 6, fill: "none", stroke: "var(--ink)", "stroke-width": 2, visibility: "hidden" }, svg);
+    svg.addEventListener("pointermove", ev => {
+      const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+      const q = pt.matrixTransform(svg.getScreenCTM().inverse());
+      let best = null, bd = 400;
+      for (const p of pts) { const d = (sx(p[0]) - q.x) ** 2 + (sy(p[1]) - q.y) ** 2; if (d < bd) { bd = d; best = p; } }
+      if (!best) { hideTip(); ring.setAttribute("visibility", "hidden"); return; }
+      ring.setAttribute("cx", sx(best[0])); ring.setAttribute("cy", sy(best[1])); ring.setAttribute("visibility", "visible");
+      const [x, y] = pagePos(svg, sx(best[0]), sy(best[1]));
+      showTip(`Laboratorio <b>${nf(best[0], 1)}</b> · Stima <b>${nf(best[1], 1)}</b><br>Errore ${signed(best[1] - best[0], 1)} mL/kg/min`, x, y);
+    });
+    svg.addEventListener("pointerleave", () => { hideTip(); ring.setAttribute("visibility", "hidden"); });
+  })();
+
+  // ---------- Barre orizzontali: sovrastima media per gruppo ----------
+  function bars(id, rows, nameOf, subOf) {
+    const box = document.getElementById(id);
+    const max = Math.max(...D.by_fitness.concat(D.by_sex, D.by_age).map(r => Math.abs(r.bias)));
+    rows.forEach(r => {
+      const row = document.createElement("div");
+      row.className = "bar-row";
+      row.innerHTML = `<span class="name">${nameOf(r)}<span class="sub">${subOf(r)}</span></span>
+        <span class="bar-track"><span class="bar-fill" style="width:${Math.max(0, r.bias) / max * 100}%;${r.bias < 0 ? "background:var(--under)" : ""}"></span></span>
+        <span class="val">${signed(r.bias, 1)}</span>`;
+      row.title = `${nameOf(r)}: errore medio ${signed(r.bias, 1)}, errore assoluto medio ${nf(r.mae, 1)} mL/kg/min, ${r.n} test`;
+      box.appendChild(row);
+    });
+  }
+  const lvl = { basso: "Meno allenati", medio: "Intermedi", alto: "Più allenati" };
+  bars("b-fitness", D.by_fitness, r => lvl[r.level] || r.level, r => `${r.n} test · ${nf(r.mean_lab, 0)} misurato`);
+  bars("b-sex", D.by_sex, r => (r.sex === "F" ? "Donne" : "Uomini"), r => `${r.n} test · ${nf(r.mean_lab, 0)} misurato`);
+  bars("b-age", D.by_age, r => (r.age_group === "<20" ? "Under 20" : r.age_group === "40+" ? "40 e oltre" : r.age_group + " anni"),
+    r => `${r.n} test`);
+
+  // ---------- Linee: ACSM vs misurato per velocità ----------
+  (function acsm() {
+    const rows = ac;
+    if (!rows.length) return;
+    const W = 560, H = 300, m = { l: 40, r: 70, t: 12, b: 40 };
+    const xs = rows.map(r => r.speed_kmh), ys = rows.flatMap(r => [r.vo2_acsm, r.vo2_measured]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const y0 = Math.floor(Math.min(...ys) / 10) * 10, y1 = Math.ceil(Math.max(...ys) / 10) * 10;
+    const sx = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r);
+    const sy = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Ossigeno secondo ACSM e misurato, per velocità" },
+      document.getElementById("acsm"));
+    niceTicks(y0, y1, 10).forEach(v => { el("line", { x1: m.l, x2: W - m.r, y1: sy(v), y2: sy(v), class: "gridline" }, svg);
+      text(svg, m.l - 8, sy(v) + 4, v, { "text-anchor": "end" }); });
+    xs.filter(v => v % 2 === 0).forEach(v => text(svg, sx(v), H - m.b + 16, v, { "text-anchor": "middle" }));
+    text(svg, (m.l + W - m.r) / 2, H - 6, "Velocità (km/h)", { "text-anchor": "middle", class: "axis-title" });
+    const band = el("path", { fill: "var(--over-soft)" }, svg);
+    band.setAttribute("d", "M" + rows.map(r => `${sx(r.speed_kmh)},${sy(r.vo2_acsm)}`).join("L") + "L" +
+      rows.slice().reverse().map(r => `${sx(r.speed_kmh)},${sy(r.vo2_measured)}`).join("L") + "Z");
+    [["vo2_acsm", "var(--over)", "ACSM"], ["vo2_measured", "var(--ink-2)", "Misurato"]].forEach(([k, c, lab]) => {
+      el("path", { d: "M" + rows.map(r => `${sx(r.speed_kmh)},${sy(r[k])}`).join("L"), fill: "none", stroke: c, "stroke-width": 2 }, svg);
+      const last = rows[rows.length - 1];
+      el("circle", { cx: sx(last.speed_kmh), cy: sy(last[k]), r: 4, fill: c, stroke: "var(--surface)", "stroke-width": 2 }, svg);
+      text(svg, sx(last.speed_kmh) + 8, sy(last[k]) + 4, lab, { class: "axis-title" });
+    });
+    const cross = el("line", { y1: m.t, y2: H - m.b, stroke: "var(--muted)", "stroke-width": 1, visibility: "hidden" }, svg);
+    svg.addEventListener("pointermove", ev => {
+      const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+      const q = pt.matrixTransform(svg.getScreenCTM().inverse());
+      let r = rows[0];
+      rows.forEach(c => { if (Math.abs(sx(c.speed_kmh) - q.x) < Math.abs(sx(r.speed_kmh) - q.x)) r = c; });
+      cross.setAttribute("x1", sx(r.speed_kmh)); cross.setAttribute("x2", sx(r.speed_kmh)); cross.setAttribute("visibility", "visible");
+      const [x, y] = pagePos(svg, sx(r.speed_kmh), sy(r.vo2_acsm));
+      showTip(`<b>${nf(r.speed_kmh, 0)} km/h</b> · ${nf(r.n_breaths, 0)} respiri<br>ACSM ${nf(r.vo2_acsm, 1)} · misurato ${nf(r.vo2_measured, 1)}<br>Differenza ${signed(r.acsm_minus_measured, 1)}`, x, y);
+    });
+    svg.addEventListener("pointerleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); });
+  })();
+
+  // ---------- Punti: quattro metodi di calcolo del VO2 max ----------
+  (function methods() {
+    const L = D.lab_methods || {};
+    const rows = [
+      ["breath_max", "Respiro singolo più alto", "il valore massimo grezzo"],
+      ["breaths_15", "Media di 15 respiri", "media mobile, la più alta"],
+      ["seconds_30", "Media di 30 secondi", "riferimento di questo progetto"],
+      ["last_10", "Ultimi 10 respiri", "metodo di Mongin et al. 2021"],
+    ];
+    const vals = rows.map(r => L[r[0]]).filter(v => v != null);
+    if (!vals.length) return;
+    const lo = Math.floor(Math.min(...vals) - 1), hi = Math.ceil(Math.max(...vals) + 1);
+    const box = document.getElementById("methods");
+    rows.forEach(([k, name, sub], i) => {
+      const row = document.createElement("div");
+      row.className = "m-row";
+      row.innerHTML = `<span class="name">${name}<small>${sub}</small></span><span class="chart"></span>`;
+      box.appendChild(row);
+      const W = 420, H = 34, pad = 18;
+      const s = v => pad + (v - lo) / (hi - lo) * (W - 2 * pad);
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${name}: ${nf(L[k], 1)} mL/kg/min` }, row.lastChild);
+      el("line", { x1: pad, x2: W - pad, y1: H / 2, y2: H / 2, class: "baseline" }, svg);
+      el("line", { x1: s(L.seconds_30), x2: s(L.seconds_30), y1: 4, y2: H - 4, stroke: "var(--muted)", "stroke-dasharray": "2 3" }, svg);
+      const ref = k === "seconds_30";
+      el("circle", { cx: s(L[k]), cy: H / 2, r: 6, fill: ref ? "var(--ink)" : "var(--over)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
+      text(svg, s(L[k]) + (L[k] > (lo + hi) / 2 ? -12 : 12), H / 2 + 4, nf(L[k], 1),
+        { "text-anchor": L[k] > (lo + hi) / 2 ? "end" : "start", class: "axis-title" });
+      if (i === rows.length - 1) {
+        [lo, hi].forEach(v => text(svg, s(v), H + 12, v, { "text-anchor": "middle" }));
+        svg.setAttribute("viewBox", `0 0 ${W} ${H + 16}`);
+      }
+    });
+  })();
+
+  // ---------- Tabelle: registro esecuzioni e Zenodo ----------
+  const tb = document.getElementById("runs");
+  (D.runs || []).slice(0, 8).forEach(r => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${r.started}</td><td class="n">${r.found}</td><td class="n">${r.loaded}</td><td class="n">${r.quarantined}</td><td class="n">${r.skipped}</td>`;
+    tb.appendChild(tr);
+  });
+  const zl = document.getElementById("zenodo");
+  ((D.zenodo || {}).latest || []).slice(0, 4).forEach(z => {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = z.url; a.textContent = z.title; a.rel = "noopener";
+    li.innerHTML = `<span class="num" style="color:var(--muted)">${z.date || ""}</span>`;
+    const span = document.createElement("span"); span.appendChild(a); li.appendChild(span);
+    zl.appendChild(li);
+  });
+})();
+</script>
+</body>
+</html>

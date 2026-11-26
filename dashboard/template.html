@@ -1,0 +1,509 @@
+<title>Il VO2 max dello smartwatch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: una colonna di lettura (max 1080px); ogni sezione = una domanda, prima il numero poi il grafico. */
+:root {
+  --bg: #F4F5F2;
+  --surface: #FFFFFF;
+  --ink: #15191C;
+  --ink-2: #3D454B;
+  --muted: #5B636A;
+  --line: #DDE1DC;
+  --grid: #EEF0EC;
+  --over: #C2560C;      /* stima più alta del laboratorio */
+  --under: #1D5FD1;     /* stima più bassa del laboratorio */
+  --over-soft: #FBEFE6;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: Inter, "Segoe UI", system-ui, sans-serif;
+  --font-data: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111416; --surface: #1A1E21; --ink: #E9ECEA; --ink-2: #BAC2C8; --muted: #8F989F;
+    --line: #2C3338; --grid: #22282C; --over: #DC7228; --under: #5B88E0; --over-soft: #2A1E15;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111416; --surface: #1A1E21; --ink: #E9ECEA; --ink-2: #BAC2C8; --muted: #8F989F;
+  --line: #2C3338; --grid: #22282C; --over: #DC7228; --under: #5B88E0; --over-soft: #2A1E15;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font: 400 16px/1.55 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 64px;
+}
+.page { max-width: 1080px; margin: 0 auto; display: grid; gap: 56px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; color: var(--ink); }
+h1 { font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.05; font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: clamp(1.4rem, 3vw, 1.85rem); line-height: 1.15; font-weight: 600; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; max-width: 66ch; color: var(--ink-2); }
+a { color: var(--under); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--under); outline-offset: 2px; }
+.eyebrow { font: 500 0.75rem/1 var(--font-data); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.num { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.over { color: var(--over); }
+.under { color: var(--under); }
+
+header.hero { display: grid; gap: 18px; }
+header.hero .lede { font-size: 1.15rem; color: var(--ink-2); }
+
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line);
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.kpi { background: var(--surface); padding: 18px 20px; display: grid; gap: 6px; align-content: start; }
+.kpi .value { font: 600 clamp(1.6rem, 3.4vw, 2.3rem)/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.kpi .label { font-size: 0.85rem; color: var(--muted); line-height: 1.35; }
+.kpi.accent .value { color: var(--over); }
+
+section { display: grid; gap: 20px; }
+section > header { display: grid; gap: 8px; }
+.split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; min-width: 0; }
+.panel > .cap { font-size: 0.82rem; color: var(--muted); margin-top: 10px; }
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { font-family: var(--font-body); fill: var(--muted); font-size: 11px; }
+.chart .axis-title { fill: var(--ink-2); font-size: 11.5px; font-weight: 500; }
+.chart .gridline { stroke: var(--grid); stroke-width: 1; }
+.chart .baseline { stroke: var(--line); stroke-width: 1; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 6px;
+  padding: 7px 9px; font: 500 12px/1.4 var(--font-body); white-space: nowrap; transform: translate(-50%, calc(-100% - 12px));
+  opacity: 0; transition: opacity .12s; z-index: 2; }
+.tip.on { opacity: 1; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.82rem; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+.stats { display: grid; gap: 14px; }
+.stat { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; align-items: baseline;
+  padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.stat:last-child { border-bottom: 0; padding-bottom: 0; }
+.stat .v { font: 600 1.6rem/1 var(--font-display); font-variant-numeric: tabular-nums; min-width: 4.2ch; }
+.stat .t { font-size: 0.9rem; color: var(--ink-2); }
+
+.bars { display: grid; gap: 12px; }
+.bar-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 4.5rem; gap: 12px; align-items: center; font-size: 0.9rem; }
+.bar-row .name { color: var(--ink-2); }
+.bar-row .sub { display: block; font-size: 0.75rem; color: var(--muted); }
+.bar-track { height: 22px; position: relative; border-left: 1px solid var(--line); }
+.bar-fill { position: absolute; left: 0; top: 3px; height: 16px; background: var(--over); border-radius: 0 4px 4px 0; }
+.bar-row .val { font-family: var(--font-data); font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.trio .panel { display: grid; gap: 14px; align-content: start; }
+
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; counter-reset: s; }
+.step { display: grid; gap: 6px; align-content: start; }
+.step .n { font: 600 0.8rem/1 var(--font-data); color: var(--muted); }
+.step p { font-size: 0.92rem; }
+.callout { background: var(--over-soft); border-radius: 10px; padding: 16px 18px; display: grid; gap: 4px; }
+.callout p { color: var(--ink); }
+
+.methods { display: grid; gap: 10px; }
+.m-row { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 14px; align-items: center; font-size: 0.9rem; }
+.m-row .name { color: var(--ink-2); line-height: 1.3; }
+.m-row .name small { display: block; color: var(--muted); font-size: 0.76rem; }
+
+.pipeline { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 6px; align-content: start; position: relative; }
+.stage .tag { font: 500 0.7rem/1 var(--font-data); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.stage h3 { font-size: 0.98rem; }
+.stage p { font-size: 0.82rem; }
+.stage:not(:last-child)::after { content: "→"; position: absolute; right: -10px; top: 50%; transform: translate(50%, -50%);
+  color: var(--muted); font-size: 14px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-weight: 500; color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.05em; }
+td.n, th.n { text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.zen { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 0.86rem; }
+.zen li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 10px; }
+.zen a { color: var(--ink-2); text-decoration-color: var(--line); }
+
+footer { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 24px; font-size: 0.82rem; }
+footer p { color: var(--muted); }
+
+@media (max-width: 860px) {
+  .split, .trio, .steps { grid-template-columns: minmax(0, 1fr); }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pipeline { grid-template-columns: minmax(0, 1fr); }
+  .stage:not(:last-child)::after { content: "↓"; right: 50%; top: auto; bottom: -10px; transform: translate(50%, 50%); }
+  .m-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+@media (max-width: 420px) {
+  .bar-row { grid-template-columns: 5.5rem minmax(0, 1fr) 3.8rem; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
+</style>
+
+<main class="page">
+  <header class="hero">
+    <span class="eyebrow">Progetto di data engineering · Gianluca Verza</span>
+    <h1>Cosa c’è davvero dietro il VO2 max del tuo smartwatch?</h1>
+    <p class="lede">
+      <span class="num" data-k="totals.tests"></span> test massimali su tapis roulant e
+      <span class="num" data-k="totals.breaths"></span> respiri misurati in laboratorio su
+      <span class="num" data-k="totals.athletes"></span> atleti. Sugli stessi test ho ricostruito la stima che fa un
+      orologio sportivo, usando solo battiti e velocità, e l’ho confrontata con il valore misurato.
+    </p>
+  </header>
+
+  <div class="kpis" role="list">
+    <div class="kpi" role="listitem"><span class="value num" data-k="totals.tests"></span><span class="label">test reali, Università di Malaga, 2008–2018</span></div>
+    <div class="kpi" role="listitem"><span class="value num" data-k="accuracy.n"></span><span class="label">test su cui la stima tipo smartwatch è calcolabile</span></div>
+    <div class="kpi accent" role="listitem"><span class="value num"><span data-k="accuracy.mae" data-f="1"></span></span><span class="label">mL/kg/min: errore medio della stima, in valore assoluto</span></div>
+    <div class="kpi accent" role="listitem"><span class="value num"><span data-k="accuracy.pct_overestimated" data-f="0"></span>%</span><span class="label">dei test in cui la stima è più alta del laboratorio</span></div>
+  </div>
+
+  <section aria-labelledby="s1">
+    <header>
+      <span class="eyebrow">La domanda</span>
+      <h2 id="s1">Laboratorio contro smartwatch: quanto sbaglia la stima?</h2>
+      <p>Ogni punto è un test. Sulla diagonale la stima coincide con il laboratorio; sopra la diagonale la stima è
+        troppo alta, sotto è troppo bassa.</p>
+    </header>
+    <div class="split">
+      <div class="panel">
+        <div class="legend" aria-hidden="true">
+          <span><i class="sw" style="background: var(--over)"></i>Stima troppo alta</span>
+          <span><i class="sw" style="background: var(--under)"></i>Stima troppo bassa</span>
+        </div>
+        <div class="chart" id="scatter"></div>
+        <p class="cap">VO2 max in mL/kg/min. Laboratorio: massima media mobile su 30 secondi. Stima: equazione ACSM +
+          retta battiti–ossigeno estesa alla FC massima stimata dall’età (Tanaka).</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="v num over" data-k="accuracy.bias" data-f="1" data-sign="1"></span><span class="t">mL/kg/min: in media la stima <strong>sovrastima</strong> il valore misurato</span></div>
+        <div class="stat"><span class="v num" data-k="accuracy.mae" data-f="1"></span><span class="t">mL/kg/min di errore medio in valore assoluto (<span class="num" data-k="accuracy.mape" data-f="0"></span>% del valore)</span></div>
+        <div class="stat"><span class="v num"><span data-k="accuracy.pct_within_5" data-f="0"></span>%</span><span class="t">dei test con errore entro ±5 mL/kg/min</span></div>
+        <div class="stat"><span class="v num" data-k="accuracy.r" data-f="2"></span><span class="t">correlazione tra stima e laboratorio: la stima ordina male chi è più allenato</span></div>
+        <div class="stat"><span class="v num" data-k="not_estimable_total"></span><span class="t">test senza stima: troppo pochi tratti di corsa “facile” per tracciare la retta, come un orologio con pochi dati</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s2">
+    <header>
+      <span class="eyebrow">Per chi sbaglia di più</span>
+      <h2 id="s2">Più sei allenato, più la stima si avvicina al vero</h2>
+      <p>Errore medio con segno: quanto la stima supera il valore misurato. Il livello di allenamento è il terzile del
+        VO2 max misurato, calcolato separatamente per uomini e donne.</p>
+    </header>
+    <div class="trio">
+      <div class="panel"><h3>Livello di allenamento</h3><div class="bars" id="b-fitness"></div></div>
+      <div class="panel"><h3>Sesso</h3><div class="bars" id="b-sex"></div></div>
+      <div class="panel"><h3>Età</h3><div class="bars" id="b-age"></div></div>
+    </div>
+    <p class="cap" style="font-size: .82rem; color: var(--muted)">Barre: sovrastima media in mL/kg/min. Sotto ogni
+      gruppo: numero di test e valore misurato medio.</p>
+  </section>
+
+  <section aria-labelledby="s3">
+    <header>
+      <span class="eyebrow">Da dove nasce l’errore</span>
+      <h2 id="s3">L’orologio non misura l’ossigeno: lo deduce in tre passaggi</h2>
+    </header>
+    <div class="steps">
+      <div class="step"><span class="n">PASSO 1</span><h3>Ossigeno dalla velocità</h3><p>L’equazione dell’American College of Sports Medicine traduce la velocità di corsa in ossigeno consumato: 0,2 × velocità in m/min + 3,5.</p></div>
+      <div class="step"><span class="n">PASSO 2</span><h3>Battiti contro ossigeno</h3><p>Nei tratti di corsa facile (sopra 8 km/h, sotto l’85% della FC massima) si traccia la retta che lega i battiti all’ossigeno.</p></div>
+      <div class="step"><span class="n">PASSO 3</span><h3>Estensione al massimo</h3><p>La retta viene prolungata fino alla FC massima stimata dall’età (208 − 0,7 × età): il valore lì è il VO2 max stimato.</p></div>
+    </div>
+    <div class="split">
+      <div class="panel">
+        <div class="legend" aria-hidden="true">
+          <span><i class="sw" style="background: var(--over)"></i>Equazione ACSM</span>
+          <span><i class="sw" style="background: var(--ink-2)"></i>Misurato dall’analizzatore</span>
+        </div>
+        <div class="chart" id="acsm"></div>
+        <p class="cap">Ossigeno medio (mL/kg/min) alla stessa velocità, nei soli tratti usati dalla stima.</p>
+      </div>
+      <div class="stats">
+        <div class="callout">
+          <span class="eyebrow">Il passo 1 sbaglia già</span>
+          <p>A <span class="num" data-k="acsm_low.speed_kmh" data-f="0"></span> km/h la formula attribuisce
+            <span class="num" data-k="acsm_low.acsm_minus_measured" data-f="1" data-sign="1"></span> mL/kg/min in più del
+            misurato; a <span class="num" data-k="acsm_high.speed_kmh" data-f="0"></span> km/h il divario sale a
+            <span class="num" data-k="acsm_high.acsm_minus_measured" data-f="1" data-sign="1"></span>.</p>
+        </div>
+        <p>Due motivi: nella rampa la velocità sale di 1 km/h ogni minuto e il consumo di ossigeno non fa in tempo a
+          stabilizzarsi; questi atleti corrono in modo più economico della popolazione su cui è tarata la formula.
+          L’errore del passo 1 si trascina fino alla stima finale.</p>
+        <div class="stat"><span class="v num" data-k="sensitivity.hrmax_abs_error" data-f="1"></span><span class="t">battiti al minuto: errore medio della FC massima stimata dall’età rispetto a quella reale</span></div>
+        <p>Variando le ipotesi l’errore medio cambia di poco: con pendenza dell’1% (non riportata dal laboratorio)
+          <span class="num" data-k="sensitivity.bias_grade1" data-f="1" data-sign="1"></span>, con la formula 220 − età
+          <span class="num" data-k="sensitivity.bias_fox" data-f="1" data-sign="1"></span> mL/kg/min.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s4">
+    <header>
+      <span class="eyebrow">Scoperta secondaria</span>
+      <h2 id="s4">Anche il “valore vero” va calcolato</h2>
+      <p>Lo stesso test, gli stessi respiri, quattro modi di ricavarne il VO2 max. Il punto è la media su
+        <span class="num" data-k="lab_methods.n"></span> test.</p>
+    </header>
+    <div class="split">
+      <div class="panel">
+        <div class="methods" id="methods"></div>
+        <p class="cap">VO2 max medio in mL/kg/min. L’asse non parte da zero: conta la distanza tra i metodi.</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="v num"><span data-k="lab_methods.pct_spread_3" data-f="0"></span>%</span><span class="t">dei test cambia di 3 mL/kg/min o più solo scegliendo un metodo diverso</span></div>
+        <div class="stat"><span class="v num" data-k="lab_methods.max_gap_breath" data-f="1" data-sign="1"></span><span class="t">mL/kg/min: il caso peggiore tra respiro singolo e media di 30 secondi, sullo stesso atleta</span></div>
+        <p>Il respiro singolo raccoglie anche il rumore della misura. Per questo come riferimento uso la media mobile di
+          30 secondi, la scelta più comune nei laboratori.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s5">
+    <header>
+      <span class="eyebrow">Dietro le quinte</span>
+      <h2 id="s5">La pipeline che produce questi numeri</h2>
+      <p>I test di Malaga vengono rilasciati pochi alla volta, come se arrivassero dal laboratorio giorno per giorno.
+        Il flusso è simulato, i dati sono reali. Ogni esecuzione elabora solo i test nuovi, e rieseguirla non duplica
+        nulla.</p>
+    </header>
+    <div class="pipeline">
+      <div class="stage"><span class="tag">Fonte</span><h3>PhysioNet</h3><p>Download della versione 1.0.1, verifica SHA256 dei file.</p></div>
+      <div class="stage"><span class="tag">Arrivo</span><h3>Laboratorio simulato</h3><p>Una cartella per test, con marcatore di consegna completa.</p></div>
+      <div class="stage"><span class="tag">Bronze</span><h3>Dati grezzi</h3><p>Caricamento in DuckDB, valori intatti e lineage. File rotti in quarantena.</p></div>
+      <div class="stage"><span class="tag">Silver</span><h3>Dati puliti</h3><p>Unità armonizzate, artefatti di FC rimossi, recupero escluso.</p></div>
+      <div class="stage"><span class="tag">Gold</span><h3>Risultati</h3><p>VO2 max misurato, stima, errore. Test dbt a ogni esecuzione.</p></div>
+    </div>
+    <div class="trio">
+      <div class="stat"><span class="v num" data-k="totals.quarantined"></span><span class="t">test in quarantena: VO2 mai registrato. Messi da parte senza fermare la pipeline</span></div>
+      <div class="stat"><span class="v num" data-k="totals.hr_artifacts_removed"></span><span class="t">battiti anomali rimossi (scarto oltre il 20% dalla mediana locale)</span></div>
+      <div class="stat"><span class="v num" data-k="zenodo.datasets"></span><span class="t">dataset aperti catalogati su Zenodo dal connettore settimanale</span></div>
+    </div>
+    <div class="split">
+      <div class="panel">
+        <h3>Registro delle esecuzioni</h3>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Esecuzione</th><th class="n">Pronti</th><th class="n">Caricati</th><th class="n">Quarantena</th><th class="n">Già presenti</th></tr></thead>
+            <tbody id="runs"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Ultimi dataset trovati su Zenodo</h3>
+        <ul class="zen" id="zenodo"></ul>
+        <p class="cap">Solo metadati: ogni formato richiede un adattatore scritto a mano prima di entrare nella pipeline.</p>
+      </div>
+    </div>
+    <p class="cap" style="font-size: .82rem; color: var(--muted)">Python · DuckDB · dbt · Dagster · Docker · GitHub Actions</p>
+  </section>
+
+  <footer>
+    <p><strong>Cosa è e cosa non è.</strong> La stima ricostruisce il <em>metodo</em> con formule scientifiche
+      pubblicate, non l’algoritmo proprietario di un marchio di orologi. Il protocollo è una rampa continua su tapis
+      roulant, diversa da una corsa all’aperto. La pendenza del tapis roulant non è riportata: l’ipotesi principale è 0%.</p>
+    <p><strong>Fonti.</strong> Mongin D., García Romero J., Alvero Cruz J. R. (2021). <em>Treadmill Maximal Exercise
+      Tests from the Exercise Physiology and Human Performance Lab of the University of Malaga</em> (v1.0.1). PhysioNet.
+      <a href="https://doi.org/10.13026/7ezk-j442">doi:10.13026/7ezk-j442</a>. Mongin D. et al. (2021), Research in Sports
+      Medicine, <a href="https://doi.org/10.1080/15438627.2021.1954513">doi:10.1080/15438627.2021.1954513</a>.
+      Tanaka H. et al. (2001), J Am Coll Cardiol. ACSM’s Guidelines for Exercise Testing and Prescription.</p>
+    <p>I dati originali non sono ridistribuiti: qui compaiono solo valori aggregati o derivati, senza identificativi.
+      Aggiornato il <span data-k="generated_date"></span>.</p>
+  </footer>
+</main>
+
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+
+<script id="vo2-data" type="application/json">__DASHBOARD_DATA__</script>
+<script>
+(function () {
+  "use strict";
+  const D = JSON.parse(document.getElementById("vo2-data").textContent);
+  const NS = "http://www.w3.org/2000/svg";
+  const nf = (v, d) => v == null ? "–" : Number(v).toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const signed = (v, d) => (v > 0 ? "+" : v < 0 ? "−" : "") + nf(Math.abs(v), d);
+
+  // Valori derivati usati nel testo
+  D.not_estimable_total = (D.not_estimable || []).reduce((s, r) => s + r.n, 0);
+  D.generated_date = new Date(D.generated_at).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
+  const ac = D.acsm_check || [];
+  D.acsm_low = ac[0] || {};
+  D.acsm_high = ac.filter(r => r.n_breaths >= 500).slice(-1)[0] || ac[ac.length - 1] || {};
+
+  const get = k => k.split(".").reduce((o, p) => (o == null ? o : o[p]), D);
+  document.querySelectorAll("[data-k]").forEach(el => {
+    const v = get(el.dataset.k);
+    const d = el.dataset.f != null ? +el.dataset.f : 0;
+    el.textContent = typeof v === "number" ? (el.dataset.sign ? signed(v, d) : nf(v, d)) : (v ?? "–");
+  });
+
+  const tip = document.getElementById("tip");
+  function showTip(html, x, y) { tip.innerHTML = html; tip.style.left = x + "px"; tip.style.top = y + "px"; tip.classList.add("on"); }
+  function hideTip() { tip.classList.remove("on"); }
+  function pagePos(svg, x, y) {
+    const pt = svg.createSVGPoint(); pt.x = x; pt.y = y;
+    const p = pt.matrixTransform(svg.getScreenCTM());
+    return [p.x + window.scrollX, p.y + window.scrollY];
+  }
+  function el(name, attrs, parent) {
+    const e = document.createElementNS(NS, name);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function text(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x, y }, attrs || {}), parent); t.textContent = s; return t; }
+  const niceTicks = (lo, hi, step) => { const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(v); return out; };
+
+  // ---------- Grafico a dispersione: laboratorio vs stima ----------
+  (function scatter() {
+    const pts = D.scatter || [];
+    if (!pts.length) return;
+    const W = 560, H = 460, m = { l: 48, r: 14, t: 12, b: 44 };
+    const all = pts.flatMap(p => [p[0], p[1]]);
+    const lo = Math.floor(Math.min(...all) / 10) * 10, hi = Math.ceil(Math.max(...all) / 10) * 10;
+    const sx = v => m.l + (v - lo) / (hi - lo) * (W - m.l - m.r);
+    const sy = v => H - m.b - (v - lo) / (hi - lo) * (H - m.t - m.b);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
+      "aria-label": `Dispersione di ${pts.length} test: VO2 max misurato contro stimato` }, document.getElementById("scatter"));
+    niceTicks(lo, hi, 10).forEach(v => {
+      el("line", { x1: m.l, x2: W - m.r, y1: sy(v), y2: sy(v), class: "gridline" }, svg);
+      el("line", { y1: m.t, y2: H - m.b, x1: sx(v), x2: sx(v), class: "gridline" }, svg);
+      text(svg, m.l - 8, sy(v) + 4, v, { "text-anchor": "end" });
+      text(svg, sx(v), H - m.b + 16, v, { "text-anchor": "middle" });
+    });
+    el("line", { x1: sx(lo), y1: sy(lo), x2: sx(hi), y2: sy(hi), stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "4 4" }, svg);
+    text(svg, sx(hi) - 4, sy(hi) + 16, "stima = laboratorio", { "text-anchor": "end", class: "axis-title" });
+    text(svg, (m.l + W - m.r) / 2, H - 6, "VO2 max misurato in laboratorio", { "text-anchor": "middle", class: "axis-title" });
+    text(svg, 0, 0, "VO2 max stimato tipo smartwatch", { class: "axis-title", "text-anchor": "middle",
+      transform: `translate(12 ${(m.t + H - m.b) / 2}) rotate(-90)` });
+    const g = el("g", {}, svg);
+    pts.forEach(p => el("circle", { cx: sx(p[0]), cy: sy(p[1]), r: 3.2,
+      fill: p[1] >= p[0] ? "var(--over)" : "var(--under)", "fill-opacity": 0.72,
+      stroke: "var(--surface)", "stroke-width": 0.8 }, g));
+    const ring = el("circle", { r: 6, fill: "none", stroke: "var(--ink)", "stroke-width": 2, visibility: "hidden" }, svg);
+    svg.addEventListener("pointermove", ev => {
+      const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+      const q = pt.matrixTransform(svg.getScreenCTM().inverse());
+      let best = null, bd = 400;
+      for (const p of pts) { const d = (sx(p[0]) - q.x) ** 2 + (sy(p[1]) - q.y) ** 2; if (d < bd) { bd = d; best = p; } }
+      if (!best) { hideTip(); ring.setAttribute("visibility", "hidden"); return; }
+      ring.setAttribute("cx", sx(best[0])); ring.setAttribute("cy", sy(best[1])); ring.setAttribute("visibility", "visible");
+      const [x, y] = pagePos(svg, sx(best[0]), sy(best[1]));
+      showTip(`Laboratorio <b>${nf(best[0], 1)}</b> · Stima <b>${nf(best[1], 1)}</b><br>Errore ${signed(best[1] - best[0], 1)} mL/kg/min`, x, y);
+    });
+    svg.addEventListener("pointerleave", () => { hideTip(); ring.setAttribute("visibility", "hidden"); });
+  })();
+
+  // ---------- Barre orizzontali: sovrastima media per gruppo ----------
+  function bars(id, rows, nameOf, subOf) {
+    const box = document.getElementById(id);
+    const max = Math.max(...D.by_fitness.concat(D.by_sex, D.by_age).map(r => Math.abs(r.bias)));
+    rows.forEach(r => {
+      const row = document.createElement("div");
+      row.className = "bar-row";
+      row.innerHTML = `<span class="name">${nameOf(r)}<span class="sub">${subOf(r)}</span></span>
+        <span class="bar-track"><span class="bar-fill" style="width:${Math.max(0, r.bias) / max * 100}%;${r.bias < 0 ? "background:var(--under)" : ""}"></span></span>
+        <span class="val">${signed(r.bias, 1)}</span>`;
+      row.title = `${nameOf(r)}: errore medio ${signed(r.bias, 1)}, errore assoluto medio ${nf(r.mae, 1)} mL/kg/min, ${r.n} test`;
+      box.appendChild(row);
+    });
+  }
+  const lvl = { basso: "Meno allenati", medio: "Intermedi", alto: "Più allenati" };
+  bars("b-fitness", D.by_fitness, r => lvl[r.level] || r.level, r => `${r.n} test · ${nf(r.mean_lab, 0)} misurato`);
+  bars("b-sex", D.by_sex, r => (r.sex === "F" ? "Donne" : "Uomini"), r => `${r.n} test · ${nf(r.mean_lab, 0)} misurato`);
+  bars("b-age", D.by_age, r => (r.age_group === "<20" ? "Under 20" : r.age_group === "40+" ? "40 e oltre" : r.age_group + " anni"),
+    r => `${r.n} test`);
+
+  // ---------- Linee: ACSM vs misurato per velocità ----------
+  (function acsm() {
+    const rows = ac;
+    if (!rows.length) return;
+    const W = 560, H = 300, m = { l: 40, r: 70, t: 12, b: 40 };
+    const xs = rows.map(r => r.speed_kmh), ys = rows.flatMap(r => [r.vo2_acsm, r.vo2_measured]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const y0 = Math.floor(Math.min(...ys) / 10) * 10, y1 = Math.ceil(Math.max(...ys) / 10) * 10;
+    const sx = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r);
+    const sy = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Ossigeno secondo ACSM e misurato, per velocità" },
+      document.getElementById("acsm"));
+    niceTicks(y0, y1, 10).forEach(v => { el("line", { x1: m.l, x2: W - m.r, y1: sy(v), y2: sy(v), class: "gridline" }, svg);
+      text(svg, m.l - 8, sy(v) + 4, v, { "text-anchor": "end" }); });
+    xs.filter(v => v % 2 === 0).forEach(v => text(svg, sx(v), H - m.b + 16, v, { "text-anchor": "middle" }));
+    text(svg, (m.l + W - m.r) / 2, H - 6, "Velocità (km/h)", { "text-anchor": "middle", class: "axis-title" });
+    const band = el("path", { fill: "var(--over-soft)" }, svg);
+    band.setAttribute("d", "M" + rows.map(r => `${sx(r.speed_kmh)},${sy(r.vo2_acsm)}`).join("L") + "L" +
+      rows.slice().reverse().map(r => `${sx(r.speed_kmh)},${sy(r.vo2_measured)}`).join("L") + "Z");
+    [["vo2_acsm", "var(--over)", "ACSM"], ["vo2_measured", "var(--ink-2)", "Misurato"]].forEach(([k, c, lab]) => {
+      el("path", { d: "M" + rows.map(r => `${sx(r.speed_kmh)},${sy(r[k])}`).join("L"), fill: "none", stroke: c, "stroke-width": 2 }, svg);
+      const last = rows[rows.length - 1];
+      el("circle", { cx: sx(last.speed_kmh), cy: sy(last[k]), r: 4, fill: c, stroke: "var(--surface)", "stroke-width": 2 }, svg);
+      text(svg, sx(last.speed_kmh) + 8, sy(last[k]) + 4, lab, { class: "axis-title" });
+    });
+    const cross = el("line", { y1: m.t, y2: H - m.b, stroke: "var(--muted)", "stroke-width": 1, visibility: "hidden" }, svg);
+    svg.addEventListener("pointermove", ev => {
+      const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+      const q = pt.matrixTransform(svg.getScreenCTM().inverse());
+      let r = rows[0];
+      rows.forEach(c => { if (Math.abs(sx(c.speed_kmh) - q.x) < Math.abs(sx(r.speed_kmh) - q.x)) r = c; });
+      cross.setAttribute("x1", sx(r.speed_kmh)); cross.setAttribute("x2", sx(r.speed_kmh)); cross.setAttribute("visibility", "visible");
+      const [x, y] = pagePos(svg, sx(r.speed_kmh), sy(r.vo2_acsm));
+      showTip(`<b>${nf(r.speed_kmh, 0)} km/h</b> · ${nf(r.n_breaths, 0)} respiri<br>ACSM ${nf(r.vo2_acsm, 1)} · misurato ${nf(r.vo2_measured, 1)}<br>Differenza ${signed(r.acsm_minus_measured, 1)}`, x, y);
+    });
+    svg.addEventListener("pointerleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); });
+  })();
+
+  // ---------- Punti: quattro metodi di calcolo del VO2 max ----------
+  (function methods() {
+    const L = D.lab_methods || {};
+    const rows = [
+      ["breath_max", "Respiro singolo più alto", "il valore massimo grezzo"],
+      ["breaths_15", "Media di 15 respiri", "media mobile, la più alta"],
+      ["seconds_30", "Media di 30 secondi", "riferimento di questo progetto"],
+      ["last_10", "Ultimi 10 respiri", "metodo di Mongin et al. 2021"],
+    ];
+    const vals = rows.map(r => L[r[0]]).filter(v => v != null);
+    if (!vals.length) return;
+    const lo = Math.floor(Math.min(...vals) - 1), hi = Math.ceil(Math.max(...vals) + 1);
+    const box = document.getElementById("methods");
+    rows.forEach(([k, name, sub], i) => {
+      const row = document.createElement("div");
+      row.className = "m-row";
+      row.innerHTML = `<span class="name">${name}<small>${sub}</small></span><span class="chart"></span>`;
+      box.appendChild(row);
+      const W = 420, H = 34, pad = 18;
+      const s = v => pad + (v - lo) / (hi - lo) * (W - 2 * pad);
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${name}: ${nf(L[k], 1)} mL/kg/min` }, row.lastChild);
+      el("line", { x1: pad, x2: W - pad, y1: H / 2, y2: H / 2, class: "baseline" }, svg);
+      el("line", { x1: s(L.seconds_30), x2: s(L.seconds_30), y1: 4, y2: H - 4, stroke: "var(--muted)", "stroke-dasharray": "2 3" }, svg);
+      const ref = k === "seconds_30";
+      el("circle", { cx: s(L[k]), cy: H / 2, r: 6, fill: ref ? "var(--ink)" : "var(--over)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
+      text(svg, s(L[k]) + (L[k] > (lo + hi) / 2 ? -12 : 12), H / 2 + 4, nf(L[k], 1),
+        { "text-anchor": L[k] > (lo + hi) / 2 ? "end" : "start", class: "axis-title" });
+      if (i === rows.length - 1) {
+        [lo, hi].forEach(v => text(svg, s(v), H + 12, v, { "text-anchor": "middle" }));
+        svg.setAttribute("viewBox", `0 0 ${W} ${H + 16}`);
+      }
+    });
+  })();
+
+  // ---------- Tabelle: registro esecuzioni e Zenodo ----------
+  const tb = document.getElementById("runs");
+  (D.runs || []).slice(0, 8).forEach(r => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${r.started}</td><td class="n">${r.found}</td><td class="n">${r.loaded}</td><td class="n">${r.quarantined}</td><td class="n">${r.skipped}</td>`;
+    tb.appendChild(tr);
+  });
+  const zl = document.getElementById("zenodo");
+  ((D.zenodo || {}).latest || []).slice(0, 4).forEach(z => {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = z.url; a.textContent = z.title; a.rel = "noopener";
+    li.innerHTML = `<span class="num" style="color:var(--muted)">${z.date || ""}</span>`;
+    const span = document.createElement("span"); span.appendChild(a); li.appendChild(span);
+    zl.appendChild(li);
+  });
+})();
+</script>
