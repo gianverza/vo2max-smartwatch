@@ -20,5 +20,18 @@ logs/
 .env
 .DS_Store
 
-# Istruzioni di lavoro per Claude Code (solo locali)
-CLAUDE.md
+
+# Dagster (stato locale delle esecuzioni)
+.dagster/
+.tmp_dagster_home_*/
+
+# Pacchetto Python
+*.egg-info/
+build/
+
+# pytest / ruff
+.pytest_cache/
+.ruff_cache/
+
+# dbt: identificativo locale
+dbt/.user.yml

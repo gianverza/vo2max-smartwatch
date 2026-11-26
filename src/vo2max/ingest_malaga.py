@@ -10,7 +10,7 @@ Proprietà:
   così in data/raw non compare mai un file a metà o corrotto.
 - Riproducibile: la versione del dataset è fissata (VERSION).
 
-Uso (dalla cartella del progetto):  python src/ingest_malaga.py
+Uso (dalla cartella del progetto):  python -m vo2max.ingest_malaga
 """
 
 from __future__ import annotations
@@ -21,8 +21,10 @@ import logging
 import os
 import sys
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+
+from vo2max.config import RAW_MALAGA_DIR
 
 DATASET = "treadmill-exercise-cardioresp"
 VERSION = "1.0.1"
@@ -30,8 +32,7 @@ BASE_URL = f"https://physionet.org/files/{DATASET}/{VERSION}"
 FILES = ["subject-info.csv", "test_measure.csv"]
 CHECKSUMS_FILE = "SHA256SUMS.txt"
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-RAW_DIR = PROJECT_ROOT / "data" / "raw" / "malaga"
+RAW_DIR = RAW_MALAGA_DIR
 MANIFEST_PATH = RAW_DIR / "_manifest.json"
 
 CHUNK_SIZE = 1024 * 1024  # 1 MB: memoria costante qualunque sia la dimensione del file
@@ -124,7 +125,7 @@ def ingest() -> dict:
             log.info("%s: %s, scarico da %s", name, reason, url)
             download_verified(url, dest, expected)
             log.info("%s: scaricato e verificato", name)
-            entry = {"downloaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+            entry = {"downloaded_at": datetime.now(UTC).isoformat(timespec="seconds")}
 
         entries[name] = {
             "url": url,
@@ -151,7 +152,7 @@ def main() -> int:
     except Exception as exc:  # errore chiaro e codice di uscita != 0 per l'orchestratore
         log.error("Ingestione fallita: %s", exc)
         return 1
-    log.info("Ingestione completata: %s", MANIFEST_PATH.relative_to(PROJECT_ROOT))
+    log.info("Ingestione completata: %s", MANIFEST_PATH)
     return 0
 
 
