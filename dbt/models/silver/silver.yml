@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: silver_subject
+    description: Una riga per test con i dati dell'atleta armonizzati.
+    columns:
+      - name: test_id
+        data_tests: [unique, not_null]
+      - name: sex
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['F', 'M']
+      - name: weight_kg
+        data_tests: [not_null]
+
+  - name: silver_measure
+    description: Un respiro per riga, segnale ripulito; i valori originali restano in *_raw.
+    data_tests:
+      - dbt_utils_free_unique_combination:
+          arguments:
+            columns: ['test_id', 'sample_idx']
+    columns:
+      - name: test_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('silver_subject')
+                field: test_id
+
+  - name: silver_test_summary
+    columns:
+      - name: test_id
+        data_tests: [unique, not_null]
+
+  - name: silver_quarantine_tests
+    columns:
+      - name: test_id
+        data_tests: [unique, not_null]
+      - name: reason
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['missing_subject', 'missing_measures', 'no_vo2', 'hr_mostly_missing',
+                         'exercise_too_short', 'missing_weight_or_age']

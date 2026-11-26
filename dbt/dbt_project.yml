@@ -1,0 +1,27 @@
+name: vo2max
+version: "0.1.0"
+config-version: 2
+profile: vo2max
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  vo2max:
+    silver:
+      +schema: silver
+      +materialized: table
+    gold:
+      +schema: gold
+      +materialized: table
+
+vars:
+  # Parametri della stima "tipo smartwatch" (spiegati in models/gold/gold_vo2max_estimated.sql)
+  min_running_speed_kmh: 8        # sotto ~8 km/h si cammina: l'equazione ACSM della corsa non vale
+  submax_hr_fraction: 0.85        # l'orologio vede solo sforzi fino all'85% della FC max stimata
+  min_points: 20                  # respiri minimi per una regressione affidabile
+  min_hr_span_bpm: 15             # escursione minima di FC per stimare una pendenza
+  min_exercise_seconds: 300       # test più corti di 5 minuti: esclusi (come Mongin et al. 2021)

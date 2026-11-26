@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: Dati grezzi caricati da vo2max.load_bronze, valori invariati + metadati di lineage.
+    tables:
+      - name: malaga_measure
+        description: Un respiro per riga (fonte PhysioNet, Univ. Malaga).
+      - name: malaga_subject
+        description: Una riga per test con i dati dell'atleta.
+      - name: ingest_log
+      - name: run_log

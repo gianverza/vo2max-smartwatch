@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: gold_vo2max_measured
+    description: VO2 max di laboratorio per test, con 4 metodi di calcolo (mL/kg/min).
+    columns:
+      - name: test_id
+        data_tests: [unique, not_null]
+      - name: vo2max_lab
+        data_tests:
+          - not_null
+          - value_in_range:
+              arguments:
+                min_value: 20
+                max_value: 95
+              config:
+                severity: warn   # fuori range = da guardare, non errore bloccante
+      - name: fitness_level
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['basso', 'medio', 'alto']
+
+  - name: gold_vo2max_estimated
+    description: Stima tipo smartwatch (FC + velocità, ACSM + estrapolazione alla FC max stimata).
+    columns:
+      - name: test_id
+        data_tests: [unique, not_null]
+
+  - name: gold_vo2max_comparison
+    description: Laboratorio vs stima, una riga per test stimabile.
+    columns:
+      - name: test_id
+        data_tests: [unique, not_null]
+      - name: vo2max_est
+        data_tests: [not_null]

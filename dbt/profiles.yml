@@ -1,0 +1,9 @@
+# Il percorso del database viene dalla variabile d'ambiente VO2_WAREHOUSE (stessa usata da Python).
+# dbt va lanciato dalla radice del progetto:  dbt build --project-dir dbt --profiles-dir dbt
+vo2max:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('VO2_WAREHOUSE', 'data/warehouse.duckdb') }}"
+      threads: 1
