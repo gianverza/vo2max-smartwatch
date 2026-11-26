@@ -1,0 +1,10 @@
+.git
+.venv
+data
+notebooks
+tests
+dbt/target
+dbt/logs
+logs
+**/__pycache__
+.dagster
