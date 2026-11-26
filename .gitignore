@@ -1,0 +1,24 @@
+# Dati sanitari scaricati dalla fonte: non vanno su GitHub (licenza PhysioNet)
+data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Database locali
+*.duckdb
+*.duckdb.wal
+
+# dbt
+target/
+dbt_packages/
+logs/
+
+# Varie
+.env
+.DS_Store
+
+# Istruzioni di lavoro per Claude Code (solo locali)
+CLAUDE.md

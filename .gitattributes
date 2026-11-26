@@ -1,0 +1,6 @@
+# Line ending uniformi (LF) anche su Windows: Docker e GitHub Actions girano su Linux
+* text=auto eol=lf
+
+*.ipynb filter=nbstripout
+*.zpln filter=nbstripout
+*.ipynb diff=ipynb
