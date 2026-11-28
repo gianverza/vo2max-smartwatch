@@ -153,6 +153,27 @@ def build(con: duckdb.DuckDBPyConnection) -> dict:
     """,
     )
 
+    data["sports"] = _rows(
+        con,
+        """
+        SELECT sport, sesso, livello, n_atleti, vo2max_basso, vo2max_alto, tipo_valore, ergometro,
+               fonte, doi, pmid, pct_sotto, pct_dentro, pct_sopra
+        FROM gold.gold_sport_comparison
+    """,
+    )
+    data["lab_distribution"] = _rows(
+        con,
+        """
+        SELECT sex, count(*) AS n,
+               round(quantile_cont(vo2max_lab, 0.10), 1) AS p10,
+               round(quantile_cont(vo2max_lab, 0.25), 1) AS q1,
+               round(median(vo2max_lab), 1)              AS median,
+               round(quantile_cont(vo2max_lab, 0.75), 1) AS q3,
+               round(quantile_cont(vo2max_lab, 0.90), 1) AS p90
+        FROM gold.gold_vo2max_measured GROUP BY sex ORDER BY sex DESC
+    """,
+    )
+
     data["runs"] = _rows(
         con,
         """

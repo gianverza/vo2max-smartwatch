@@ -1,0 +1,8 @@
+sport,sesso,livello,n_atleti,vo2max_media,vo2max_ds,vo2max_basso,vo2max_alto,tipo_valore,ergometro,fonte,doi,pmid
+calcio,M,professionisti e giovanili (Norvegia),1545,,,62,64,intervallo dichiarato,non indicato nell'abstract,"Tønnessen E et al. (2013). Int J Sports Physiol Perform 8(3):323-329",10.1123/ijspp.8.3.323,23118070
+calcio,F,élite (review di più studi),,,,49.4,57.6,intervallo dichiarato,vari,"Datson N et al. (2014). Sports Med 44(9):1225-1240",10.1007/s40279-014-0199-1,24803162
+ciclismo,M,élite su strada,28,69.9,6.4,63.5,76.3,media ± DS,cicloergometro,"Lucía A et al. (1999). Br J Sports Med 33(3):178-185",10.1136/bjsm.33.3.178,10378070
+ciclismo,F,agoniste allenate,13,48.9,6.1,42.8,55.0,media ± DS,cicloergometro,"Hopker J et al. (2010). J Sports Sci Med 9(2):332-337",,24149704
+triathlon,M,agonisti da regionali a internazionali,29,70.2,6.2,64.0,76.4,media ± DS,tapis roulant,"Hue O et al. (2000). Can J Appl Physiol 25(2):102-113",10.1139/h00-007,10815848
+triathlon,F,élite,10,65.6,6.0,59.6,71.6,media ± DS,tapis roulant,"Laurenson NM et al. (1993). Int J Sports Med 14(8):455-459",10.1055/s-2007-1021210,8300272
+corsa di fondo,M,élite,11,70.3,7.3,63.0,77.6,media ± DS,tapis roulant,"Saunders PU et al. (2004). Med Sci Sports Exerc 36(11):1972-1976",10.1249/01.mss.0000145468.17329.9f,15514515

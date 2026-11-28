@@ -1,0 +1,35 @@
+version: 2
+
+seeds:
+  - name: sport_reference
+    description: >
+      Valori di riferimento del VO2 max per sport, curati a mano da studi pubblicati (DOI/PMID per ogni riga).
+      vo2max_basso/alto = media ± 1 DS quando lo studio riporta media e DS, altrimenti l'intervallo dichiarato.
+      Corsa femminile assente: nessun abstract verificabile con il valore numerico.
+    config:
+      schema: reference
+      column_types:
+        n_atleti: integer
+        vo2max_media: double
+        vo2max_ds: double
+        vo2max_basso: double
+        vo2max_alto: double
+        doi: varchar
+        pmid: varchar
+    columns:
+      - name: sport
+        data_tests: [not_null]
+      - name: sesso
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['F', 'M']
+      - name: vo2max_basso
+        data_tests:
+          - not_null
+          - value_in_range:
+              arguments:
+                min_value: 30
+                max_value: 95
+      - name: fonte
+        data_tests: [not_null]

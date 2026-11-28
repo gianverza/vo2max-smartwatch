@@ -31,6 +31,10 @@ con il valore misurato. Il tutto con una pipeline di dati incrementale, testata 
 - **Anche il valore di laboratorio va calcolato:** sugli stessi respiri, quattro metodi (respiro singolo massimo,
   media di 15 respiri, media di 30 secondi, ultimi 10 respiri) danno valori diversi. Nel 45% dei test la scelta
   del metodo sposta il risultato di 3 mL/kg/min o più.
+- **Confronto con gli sport:** il 95% degli uomini del dataset sta sotto la fascia dei calciatori professionisti
+  (62–64 mL/kg/min, Tønnessen et al. 2013): sono soprattutto amatori, proprio il pubblico degli smartwatch.
+  I valori di riferimento (calcio, ciclismo, triathlon, corsa) sono in [`dbt/seeds/sport_reference.csv`](dbt/seeds/sport_reference.csv),
+  ognuno con DOI o PMID.
 
 La dashboard completa è in [`dashboard/index.html`](dashboard/index.html) (si apre con un doppio clic).
 
@@ -54,11 +58,12 @@ flowchart LR
 | **Arrivo** | `lab_simulator.py` | Il flusso è **simulato a partire da dati reali**: a ogni "giorno" vengono consegnati i prossimi N test. Il marcatore `_SUCCESS`, scritto per ultimo, impedisce di leggere consegne a metà |
 | **Bronze** | `load_bronze.py` | Valori invariati + metadati (file, impronta, run, ora). Schema validato con tipi espliciti; un test per transazione; registro che rende il caricamento **idempotente**; i file rotti vanno in **quarantena** senza fermare la pipeline |
 | **Silver** | `dbt/models/silver` | Modello **incrementale** (solo le righe nuove). Filtri di plausibilità; artefatti di FC rimossi (scarto > 20% dalla mediana locale); fasi del test (fine sforzo, recupero escluso); quarantena di qualità (test senza VO2) |
-| **Gold** | `dbt/models/gold` | VO2 max misurato con 4 metodi; stima tipo smartwatch; confronto; diagnosi dell'equazione ACSM |
+| **Gold** | `dbt/models/gold` | VO2 max misurato con 4 metodi; stima tipo smartwatch; confronto; diagnosi dell'equazione ACSM; posizione rispetto agli sport |
+| **Riferimento** | `dbt/seeds` | Valori di VO2 max per sport curati a mano da studi pubblicati (seed dbt versionato, con test sulla tracciabilità delle fonti) |
 | **Orchestrazione** | `definitions.py` | Dagster: grafo di asset, job giornaliero "giornata di laboratorio", job settimanale Zenodo, cadenza configurabile |
 
-**Test:** 25 controlli dbt a ogni esecuzione (chiavi, valori ammessi, range plausibili, coerenza matematica tra
-metodi, nessun test in quarantena nel gold) e una suite pytest che esegue l'intera pipeline su **dati sintetici**:
+**Test:** 31 controlli dbt a ogni esecuzione (chiavi, valori ammessi, range plausibili, coerenza matematica tra
+metodi, nessun test in quarantena nel gold, ogni valore di riferimento con una fonte rintracciabile) e una suite pytest che esegue l'intera pipeline su **dati sintetici**:
 i test non usano mai i dati reali, che non possono essere ridistribuiti.
 
 ## Come eseguirlo
@@ -114,7 +119,9 @@ ha un orologio con pochi dati.
 - **Protocollo a rampa.** Su tapis roulant la velocità sale di 1 km/h al minuto: FC e ossigeno sono sempre un po'
   in ritardo. Una corsa all'aperto è diversa.
 - **Non è l'algoritmo di un marchio.** È il principio pubblicato su cui questi algoritmi si basano.
-- **Il dataset non indica lo sport** praticato da ciascun atleta.
+- **Il dataset non indica lo sport** praticato da ciascun atleta: il confronto con gli sport è di livello, non
+  di disciplina. I valori di riferimento vengono da studi con ergometri diversi (tapis roulant o cicloergometro) e
+  per la corsa femminile non è stato trovato un valore verificabile.
 - **Flusso simulato.** I test arrivano "giorno per giorno" per mettere alla prova la pipeline incrementale; i dati
   sono quelli reali del laboratorio.
 
@@ -148,4 +155,4 @@ dashboard/         modello HTML, dati aggregati, dashboard generata
 
 - Due fonti aggiuntive nello schema silver comune: atleti adolescenti su cicloergometro (PhysioNet, ODC-By) e
   giovani calciatori (Zenodo, CC BY 4.0). Lo schema ha già le colonne `source` ed `ergometer`.
-- Tabella di riferimento dei valori di VO2 max per sport, con la fonte di ogni valore.
+- Valore di riferimento per la corsa femminile d'élite.

@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-26T17:18:03+00:00",
+ "generated_at": "2026-11-28T16:10:58+00:00",
  "totals": {
   "tests": 992,
   "athletes": 857,
@@ -3955,6 +3955,140 @@
   "median_gap_last10": 0.71,
   "pct_spread_3": 45.3
  },
+ "sports": [
+  {
+   "sport": "corsa di fondo",
+   "sesso": "M",
+   "livello": "élite",
+   "n_atleti": 11,
+   "vo2max_basso": 63.0,
+   "vo2max_alto": 77.6,
+   "tipo_valore": "media ± DS",
+   "ergometro": "tapis roulant",
+   "fonte": "Saunders PU et al. (2004). Med Sci Sports Exerc 36(11):1972-1976",
+   "doi": "10.1249/01.mss.0000145468.17329.9f",
+   "pmid": "15514515",
+   "pct_sotto": 96.4,
+   "pct_dentro": 3.3,
+   "pct_sopra": 0.2
+  },
+  {
+   "sport": "triathlon",
+   "sesso": "M",
+   "livello": "agonisti da regionali a internazionali",
+   "n_atleti": 29,
+   "vo2max_basso": 64.0,
+   "vo2max_alto": 76.4,
+   "tipo_valore": "media ± DS",
+   "ergometro": "tapis roulant",
+   "fonte": "Hue O et al. (2000). Can J Appl Physiol 25(2):102-113",
+   "doi": "10.1139/h00-007",
+   "pmid": "10815848",
+   "pct_sotto": 97.0,
+   "pct_dentro": 2.8,
+   "pct_sopra": 0.2
+  },
+  {
+   "sport": "ciclismo",
+   "sesso": "M",
+   "livello": "élite su strada",
+   "n_atleti": 28,
+   "vo2max_basso": 63.5,
+   "vo2max_alto": 76.3,
+   "tipo_valore": "media ± DS",
+   "ergometro": "cicloergometro",
+   "fonte": "Lucía A et al. (1999). Br J Sports Med 33(3):178-185",
+   "doi": "10.1136/bjsm.33.3.178",
+   "pmid": "10378070",
+   "pct_sotto": 96.8,
+   "pct_dentro": 3.0,
+   "pct_sopra": 0.2
+  },
+  {
+   "sport": "calcio",
+   "sesso": "M",
+   "livello": "professionisti e giovanili (Norvegia)",
+   "n_atleti": 1545,
+   "vo2max_basso": 62.0,
+   "vo2max_alto": 64.0,
+   "tipo_valore": "intervallo dichiarato",
+   "ergometro": "non indicato nell'abstract",
+   "fonte": "Tønnessen E et al. (2013). Int J Sports Physiol Perform 8(3):323-329",
+   "doi": "10.1123/ijspp.8.3.323",
+   "pmid": "23118070",
+   "pct_sotto": 95.2,
+   "pct_dentro": 1.8,
+   "pct_sopra": 3.0
+  },
+  {
+   "sport": "triathlon",
+   "sesso": "F",
+   "livello": "élite",
+   "n_atleti": 10,
+   "vo2max_basso": 59.6,
+   "vo2max_alto": 71.6,
+   "tipo_valore": "media ± DS",
+   "ergometro": "tapis roulant",
+   "fonte": "Laurenson NM et al. (1993). Int J Sports Med 14(8):455-459",
+   "doi": "10.1055/s-2007-1021210",
+   "pmid": "8300272",
+   "pct_sotto": 100.0,
+   "pct_dentro": 0.0,
+   "pct_sopra": 0.0
+  },
+  {
+   "sport": "calcio",
+   "sesso": "F",
+   "livello": "élite (review di più studi)",
+   "n_atleti": null,
+   "vo2max_basso": 49.4,
+   "vo2max_alto": 57.6,
+   "tipo_valore": "intervallo dichiarato",
+   "ergometro": "vari",
+   "fonte": "Datson N et al. (2014). Sports Med 44(9):1225-1240",
+   "doi": "10.1007/s40279-014-0199-1",
+   "pmid": "24803162",
+   "pct_sotto": 94.5,
+   "pct_dentro": 4.1,
+   "pct_sopra": 1.4
+  },
+  {
+   "sport": "ciclismo",
+   "sesso": "F",
+   "livello": "agoniste allenate",
+   "n_atleti": 13,
+   "vo2max_basso": 42.8,
+   "vo2max_alto": 55.0,
+   "tipo_valore": "media ± DS",
+   "ergometro": "cicloergometro",
+   "fonte": "Hopker J et al. (2010). J Sports Sci Med 9(2):332-337",
+   "doi": null,
+   "pmid": "24149704",
+   "pct_sotto": 70.3,
+   "pct_dentro": 28.3,
+   "pct_sopra": 1.4
+  }
+ ],
+ "lab_distribution": [
+  {
+   "sex": "M",
+   "n": 836,
+   "p10": 37.5,
+   "q1": 42.4,
+   "median": 48.7,
+   "q3": 54.1,
+   "p90": 58.6
+  },
+  {
+   "sex": "F",
+   "n": 145,
+   "p10": 29.7,
+   "q1": 35.1,
+   "median": 39.8,
+   "q3": 43.4,
+   "p90": 47.5
+  }
+ ],
  "runs": [
   {
    "started": "2026-11-26 18:09",

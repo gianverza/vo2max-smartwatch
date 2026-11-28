@@ -14,6 +14,7 @@
   --over: #C2560C;      /* stima più alta del laboratorio */
   --under: #1D5FD1;     /* stima più bassa del laboratorio */
   --over-soft: #FBEFE6;
+  --ref: #8A97A3;       /* fasce di riferimento degli sport */
   --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
   --font-body: Inter, "Segoe UI", system-ui, sans-serif;
   --font-data: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
@@ -21,13 +22,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #111416; --surface: #1A1E21; --ink: #E9ECEA; --ink-2: #BAC2C8; --muted: #8F989F;
-    --line: #2C3338; --grid: #22282C; --over: #DC7228; --under: #5B88E0; --over-soft: #2A1E15;
+    --line: #2C3338; --grid: #22282C; --over: #DC7228; --under: #5B88E0; --over-soft: #2A1E15; --ref: #6F7C88;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #111416; --surface: #1A1E21; --ink: #E9ECEA; --ink-2: #BAC2C8; --muted: #8F989F;
-  --line: #2C3338; --grid: #22282C; --over: #DC7228; --under: #5B88E0; --over-soft: #2A1E15;
+  --line: #2C3338; --grid: #22282C; --over: #DC7228; --under: #5B88E0; --over-soft: #2A1E15; --ref: #6F7C88;
   color-scheme: dark;
 }
 
@@ -125,6 +126,16 @@ td.n, th.n { text-align: right; font-family: var(--font-data); font-variant-nume
 .zen li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 10px; }
 .zen a { color: var(--ink-2); text-decoration-color: var(--line); }
 
+.ranges { display: grid; gap: 4px; }
+.r-group { font: 500 0.72rem/1 var(--font-data); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 12px 0 4px; }
+.r-row { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 14px; align-items: center; font-size: 0.88rem; }
+.r-row .name { color: var(--ink-2); line-height: 1.25; }
+.r-row .name small { display: block; color: var(--muted); font-size: 0.74rem; }
+.r-row.mine .name { color: var(--ink); font-weight: 600; }
+.sources { margin-top: 14px; font-size: 0.8rem; color: var(--muted); }
+.sources summary { cursor: pointer; color: var(--ink-2); }
+.sources ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+@media (max-width: 860px) { .r-row { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 footer { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 24px; font-size: 0.82rem; }
 footer p { color: var(--muted); }
 
@@ -262,6 +273,31 @@ footer p { color: var(--muted); }
     </div>
   </section>
 
+  <section aria-labelledby="s6">
+    <header>
+      <span class="eyebrow">Confronto con gli sport</span>
+      <h2 id="s6">Gli atleti di questo dataset sono soprattutto amatori</h2>
+      <p>Il VO2 max misurato a Malaga accanto ai valori pubblicati per atleti di alcuni sport. Il dataset non dice
+        quale sport pratica ciascun atleta: il confronto è di livello, non di disciplina.</p>
+    </header>
+    <div class="trio" id="sport-trio">
+      <div class="stat"><span class="v num"><span data-k="sport_m_below" data-f="0"></span>%</span><span class="t">degli uomini del dataset sta sotto la fascia dei calciatori professionisti</span></div>
+      <div class="stat"><span class="v num"><span data-k="sport_f_below" data-f="0"></span>%</span><span class="t">delle donne sta sotto la fascia delle calciatrici d’élite</span></div>
+      <div class="stat"><span class="v num" data-k="sport_m_median" data-f="1"></span><span class="t">mL/kg/min: VO2 max mediano degli uomini, contro 62–64 dei calciatori professionisti</span></div>
+    </div>
+    <div class="panel">
+      <div class="ranges" id="ranges"></div>
+      <p class="cap">VO2 max in mL/kg/min. Fasce degli sport: media ± 1 deviazione standard, oppure l’intervallo
+        dichiarato dallo studio. Riga “Malaga”: barra spessa dal 25° al 75° percentile, linea sottile dal 10° al 90°,
+        punto alla mediana. Ergometri diversi: sul cicloergometro i non ciclisti ottengono valori più bassi. Per la
+        corsa femminile non ho trovato un valore verificabile.</p>
+      <details class="sources">
+        <summary>Fonti dei valori di riferimento</summary>
+        <ul id="sport-sources"></ul>
+      </details>
+    </div>
+  </section>
+
   <section aria-labelledby="s5">
     <header>
       <span class="eyebrow">Dietro le quinte</span>
@@ -332,6 +368,12 @@ footer p { color: var(--muted); }
   const ac = D.acsm_check || [];
   D.acsm_low = ac[0] || {};
   D.acsm_high = ac.filter(r => r.n_breaths >= 500).slice(-1)[0] || ac[ac.length - 1] || {};
+
+  const sports = D.sports || [];
+  const soccer = s => sports.find(r => r.sport === "calcio" && r.sesso === s) || {};
+  D.sport_m_below = soccer("M").pct_sotto;
+  D.sport_f_below = soccer("F").pct_sotto;
+  D.sport_m_median = ((D.lab_distribution || []).find(r => r.sex === "M") || {}).median;
 
   const get = k => k.split(".").reduce((o, p) => (o == null ? o : o[p]), D);
   document.querySelectorAll("[data-k]").forEach(el => {
@@ -486,6 +528,57 @@ footer p { color: var(--muted); }
         [lo, hi].forEach(v => text(svg, s(v), H + 12, v, { "text-anchor": "middle" }));
         svg.setAttribute("viewBox", `0 0 ${W} ${H + 16}`);
       }
+    });
+  })();
+
+  // ---------- Fasce: Malaga contro i valori pubblicati per sport ----------
+  (function ranges() {
+    const box = document.getElementById("ranges");
+    const dist = D.lab_distribution || [];
+    if (!sports.length || !dist.length) return;
+    const vals = sports.flatMap(r => [r.vo2max_basso, r.vo2max_alto]).concat(dist.flatMap(d => [d.p10, d.p90]));
+    const lo = Math.floor(Math.min(...vals) / 5) * 5, hi = Math.ceil(Math.max(...vals) / 5) * 5;
+    const W = 460, H = 26, pad = 10;
+    const s = v => pad + (v - lo) / (hi - lo) * (W - 2 * pad);
+    function row(name, sub, mine, draw, label) {
+      const r = document.createElement("div");
+      r.className = "r-row" + (mine ? " mine" : "");
+      r.innerHTML = `<span class="name">${name}<small>${sub}</small></span><span class="chart"></span>`;
+      box.appendChild(r);
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": label }, r.lastChild);
+      niceTicks(lo, hi, 5).forEach(v => el("line", { x1: s(v), x2: s(v), y1: 0, y2: H, class: "gridline" }, svg));
+      draw(svg);
+      return svg;
+    }
+    const sexName = { M: "Uomini", F: "Donne" };
+    ["M", "F"].forEach(sex => {
+      const g = document.createElement("div");
+      g.className = "r-group"; g.textContent = sexName[sex];
+      box.appendChild(g);
+      const d = dist.find(x => x.sex === sex);
+      if (d) row("Malaga, questo dataset", `${nf(d.n, 0)} test · mediana ${nf(d.median, 1)}`, true, svg => {
+        el("line", { x1: s(d.p10), x2: s(d.p90), y1: H / 2, y2: H / 2, stroke: "var(--ink)", "stroke-width": 2 }, svg);
+        el("rect", { x: s(d.q1), y: H / 2 - 5, width: s(d.q3) - s(d.q1), height: 10, rx: 3, fill: "var(--ink)" }, svg);
+        el("circle", { cx: s(d.median), cy: H / 2, r: 5, fill: "var(--surface)", stroke: "var(--ink)", "stroke-width": 2 }, svg);
+      }, `Malaga ${sexName[sex]}: mediana ${nf(d.median, 1)}, 25°–75° percentile ${nf(d.q1, 1)}–${nf(d.q3, 1)}`);
+      sports.filter(r => r.sesso === sex).forEach(r => {
+        const svg = row(r.sport.charAt(0).toUpperCase() + r.sport.slice(1), `${r.livello}${r.n_atleti ? " · " + r.n_atleti + " atleti" : ""}`, false, svg => {
+          el("rect", { x: s(r.vo2max_basso), y: H / 2 - 5, width: Math.max(3, s(r.vo2max_alto) - s(r.vo2max_basso)), height: 10, rx: 3,
+            fill: "var(--ref)" }, svg);
+        }, `${r.sport} ${sexName[sex]}: ${nf(r.vo2max_basso, 1)}–${nf(r.vo2max_alto, 1)} mL/kg/min`);
+        svg.addEventListener("pointermove", ev => showTip(`<b>${r.sport}</b> · ${nf(r.vo2max_basso, 1)}–${nf(r.vo2max_alto, 1)}<br>${r.tipo_valore} · ${r.ergometro}<br>Malaga sotto la fascia: ${nf(r.pct_sotto, 0)}%`,
+          ev.pageX, ev.pageY));
+        svg.addEventListener("pointerleave", hideTip);
+      });
+    });
+    row("", "", false, svg => niceTicks(lo, hi, 10).forEach(v => text(svg, s(v), H / 2 + 4, v, { "text-anchor": "middle" })), "Asse in mL/kg/min");
+    const ul = document.getElementById("sport-sources");
+    sports.forEach(r => {
+      const li = document.createElement("li");
+      const href = r.doi ? "https://doi.org/" + r.doi : "https://pubmed.ncbi.nlm.nih.gov/" + r.pmid + "/";
+      li.textContent = `${r.sport} (${r.sesso}): ${r.fonte}. `;
+      const a = document.createElement("a"); a.href = href; a.rel = "noopener"; a.textContent = r.doi ? "doi:" + r.doi : "PMID " + r.pmid;
+      li.appendChild(a); ul.appendChild(li);
     });
   })();
 
