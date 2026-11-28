@@ -4,3 +4,7 @@
 *.ipynb filter=nbstripout
 *.zpln filter=nbstripout
 *.ipynb diff=ipynb
+# Statistiche dei linguaggi su GitHub (Linguist):
+# la dashboard è generata da export_dashboard.py, il modello è presentazione, non pipeline
+dashboard/index.html linguist-generated=true
+dashboard/template.html linguist-documentation=true
