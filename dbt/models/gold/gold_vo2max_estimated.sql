@@ -27,6 +27,8 @@ athletes as (
         220 - sub.age_years            as hrmax_fox
     from {{ ref('silver_subject') }} sub
     join valid using (test_id)
+    -- la stima tipo smartwatch usa la velocità di corsa: solo test su tapis roulant
+    where sub.ergometer = 'treadmill'
 ),
 
 points as (

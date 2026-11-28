@@ -1,10 +1,12 @@
 import hashlib
 
 import duckdb
+import pytest
 
-from vo2max.ingest_malaga import sha256_file
+from vo2max.ingest_physionet import sha256_file
 from vo2max.lab_simulator import SUCCESS_MARKER, delivered_tests, release_batch
-from vo2max.load_bronze import load_new_tests
+from vo2max.load_actes import load_actes
+from vo2max.load_bronze import ValidationError, load_new_tests
 from vo2max.zenodo_catalog import to_row, update_catalog
 
 
@@ -63,6 +65,30 @@ def test_broken_file_goes_to_quarantine(raw_dir, tmp_path):
     assert (q / bad / "_REASON.txt").exists() and not (landing / bad).exists()
     # rieseguire non ri-processa il test in quarantena
     assert load_new_tests(landing, wh, q).quarantined == 0
+
+
+def test_actes_snapshot_is_idempotent_and_replaced_on_change(actes_dir, tmp_path):
+    wh = tmp_path / "wh.duckdb"
+    assert load_actes(actes_dir, wh) == "loaded"
+    assert load_actes(actes_dir, wh) == "unchanged"  # stessi file: niente da fare
+    con = duckdb.connect(str(wh))
+    n_first = con.execute("SELECT count(*) FROM bronze.actes_measure").fetchone()[0]
+    con.close()
+
+    # nuova "versione" della fonte: un atleta in meno -> la fotografia viene sostituita, non sommata
+    lines = (actes_dir / "test_measure.csv").read_text().splitlines()
+    kept = [lines[0]] + [ln for ln in lines[1:] if not ln.startswith("2,")]
+    (actes_dir / "test_measure.csv").write_text("\n".join(kept) + "\n")
+    assert load_actes(actes_dir, wh) == "loaded"
+    con = duckdb.connect(str(wh))
+    n_second = con.execute("SELECT count(*) FROM bronze.actes_measure").fetchone()[0]
+    assert 0 < n_second < n_first and n_second == len(kept) - 1
+
+
+def test_actes_wrong_schema_is_rejected(actes_dir, tmp_path):
+    (actes_dir / "subject-info.csv").write_text("ID,eta\n1,15\n")
+    with pytest.raises(ValidationError):
+        load_actes(actes_dir, tmp_path / "wh.duckdb")
 
 
 def test_zenodo_record_parsing_and_upsert(tmp_path):

@@ -56,7 +56,7 @@ def release_batch(
     subject_csv = raw_dir / "subject-info.csv"
     for f in (measure_csv, subject_csv):
         if not f.exists():
-            raise FileNotFoundError(f"{f} mancante: eseguire prima vo2max.ingest_malaga")
+            raise FileNotFoundError(f"{f} mancante: eseguire prima vo2max.ingest_physionet malaga")
 
     landing_dir.mkdir(parents=True, exist_ok=True)
     already = delivered_tests(landing_dir)

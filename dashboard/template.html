@@ -289,8 +289,9 @@ footer p { color: var(--muted); }
       <div class="ranges" id="ranges"></div>
       <p class="cap">VO2 max in mL/kg/min. Fasce degli sport: media ± 1 deviazione standard, oppure l’intervallo
         dichiarato dallo studio. Riga “Malaga”: barra spessa dal 25° al 75° percentile, linea sottile dal 10° al 90°,
-        punto alla mediana. Ergometri diversi: sul cicloergometro i non ciclisti ottengono valori più bassi. Per la
-        corsa femminile non ho trovato un valore verificabile.</p>
+        punto alla mediana. Adolescenti: linea dal minimo al massimo, punto alla mediana; sesso non indicato atleta
+        per atleta. Ergometri diversi: sul cicloergometro i non ciclisti ottengono valori più bassi. Per la corsa
+        femminile non ho trovato un valore verificabile.</p>
       <details class="sources">
         <summary>Fonti dei valori di riferimento</summary>
         <ul id="sport-sources"></ul>
@@ -307,10 +308,10 @@ footer p { color: var(--muted); }
         nulla.</p>
     </header>
     <div class="pipeline">
-      <div class="stage"><span class="tag">Fonte</span><h3>PhysioNet</h3><p>Download della versione 1.0.1, verifica SHA256 dei file.</p></div>
+      <div class="stage"><span class="tag">Fonti</span><h3>PhysioNet</h3><p>Due dataset a versione fissata, verifica SHA256 dei file. Il secondo, piccolo e chiuso, si carica come fotografia completa.</p></div>
       <div class="stage"><span class="tag">Arrivo</span><h3>Laboratorio simulato</h3><p>Una cartella per test, con marcatore di consegna completa.</p></div>
       <div class="stage"><span class="tag">Bronze</span><h3>Dati grezzi</h3><p>Caricamento in DuckDB, valori intatti e lineage. File rotti in quarantena.</p></div>
-      <div class="stage"><span class="tag">Silver</span><h3>Dati puliti</h3><p>Unità armonizzate, artefatti di FC rimossi, recupero escluso.</p></div>
+      <div class="stage"><span class="tag">Silver</span><h3>Dati puliti</h3><p>Uno schema per entrambe le fonti: respiri e battiti, velocità e watt, unità armonizzate. Artefatti di FC rimossi, recupero escluso.</p></div>
       <div class="stage"><span class="tag">Gold</span><h3>Risultati</h3><p>VO2 max misurato, stima, errore. Test dbt a ogni esecuzione.</p></div>
     </div>
     <div class="trio">
@@ -345,6 +346,8 @@ footer p { color: var(--muted); }
       Tests from the Exercise Physiology and Human Performance Lab of the University of Malaga</em> (v1.0.1). PhysioNet.
       <a href="https://doi.org/10.13026/7ezk-j442">doi:10.13026/7ezk-j442</a>. Mongin D. et al. (2021), Research in Sports
       Medicine, <a href="https://doi.org/10.1080/15438627.2021.1954513">doi:10.1080/15438627.2021.1954513</a>.
+      Chabert C., Mongin D., Hermand E., Collado A., Hue O. (2022). <em>Cardiorespiratory measurement from graded
+      cycloergometer exercise testing</em> (v1.0.0). PhysioNet. <a href="https://doi.org/10.13026/2qs3-kh43">doi:10.13026/2qs3-kh43</a>.
       Tanaka H. et al. (2001), J Am Coll Cardiol. ACSM’s Guidelines for Exercise Testing and Prescription.</p>
     <p>I dati originali non sono ridistribuiti: qui compaiono solo valori aggregati o derivati, senza identificativi.
       Aggiornato il <span data-k="generated_date"></span>.</p>
@@ -536,7 +539,8 @@ footer p { color: var(--muted); }
     const box = document.getElementById("ranges");
     const dist = D.lab_distribution || [];
     if (!sports.length || !dist.length) return;
-    const vals = sports.flatMap(r => [r.vo2max_basso, r.vo2max_alto]).concat(dist.flatMap(d => [d.p10, d.p90]));
+    const vals = sports.flatMap(r => [r.vo2max_basso, r.vo2max_alto]).concat(dist.flatMap(d => [d.p10, d.p90]))
+      .concat(((D.actes || {}).by_sport || []).flatMap(r => [r.vo2max_min, r.vo2max_max]));
     const lo = Math.floor(Math.min(...vals) / 5) * 5, hi = Math.ceil(Math.max(...vals) / 5) * 5;
     const W = 460, H = 26, pad = 10;
     const s = v => pad + (v - lo) / (hi - lo) * (W - 2 * pad);
@@ -571,6 +575,22 @@ footer p { color: var(--muted); }
         svg.addEventListener("pointerleave", hideTip);
       });
     });
+    const actes = (D.actes || {}).by_sport || [];
+    if (actes.length) {
+      const g = document.createElement("div");
+      g.className = "r-group"; g.textContent = "Adolescenti, seconda fonte (cicloergometro)";
+      box.appendChild(g);
+      actes.forEach(r => {
+        const svg = row(r.sport.charAt(0).toUpperCase() + r.sport.slice(1),
+          `${r.n_atleti} atleti, ${nf(r.eta_min, 0)}–${nf(r.eta_max, 0)} anni · misurati`, true, svg => {
+            el("line", { x1: s(r.vo2max_min), x2: s(r.vo2max_max), y1: H / 2, y2: H / 2, stroke: "var(--ink-2)", "stroke-width": 2 }, svg);
+            [r.vo2max_min, r.vo2max_max].forEach(v => el("line", { x1: s(v), x2: s(v), y1: H / 2 - 5, y2: H / 2 + 5, stroke: "var(--ink-2)", "stroke-width": 2 }, svg));
+            el("circle", { cx: s(r.vo2max_mediana), cy: H / 2, r: 5, fill: "var(--surface)", stroke: "var(--ink)", "stroke-width": 2 }, svg);
+          }, `${r.sport}: da ${nf(r.vo2max_min, 1)} a ${nf(r.vo2max_max, 1)}, mediana ${nf(r.vo2max_mediana, 1)}`);
+        svg.addEventListener("pointermove", ev => showTip(`<b>${r.sport}</b> · ${r.n_atleti} atleti<br>mediana ${nf(r.vo2max_mediana, 1)} · da ${nf(r.vo2max_min, 1)} a ${nf(r.vo2max_max, 1)}<br>potenza massima mediana ${nf(r.potenza_max_mediana_w, 0)} W`, ev.pageX, ev.pageY));
+        svg.addEventListener("pointerleave", hideTip);
+      });
+    }
     row("", "", false, svg => niceTicks(lo, hi, 10).forEach(v => text(svg, s(v), H / 2 + 4, v, { "text-anchor": "middle" })), "Asse in mL/kg/min");
     const ul = document.getElementById("sport-sources");
     sports.forEach(r => {

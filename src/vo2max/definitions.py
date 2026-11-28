@@ -4,7 +4,8 @@ Asset = un dato prodotto dalla pipeline (file, tabella, JSON). Dagster sa da cos
 ognuno, li esegue nell'ordine giusto, tiene lo storico delle esecuzioni e mostra tutto in
 un'interfaccia web.
 
-    malaga_source_files -> lab_delivery -> bronze_malaga -> dbt_silver_gold -> dashboard_data
+    malaga_source_files -> lab_delivery -> bronze_malaga ─┐
+    actes_source_files  -> bronze_actes (fotografia) ─────┴-> dbt_silver_gold -> dashboard_data
     zenodo_catalog (indipendente, settimanale)
 
 Avvio locale:  dagster dev   (poi http://localhost:3000)
@@ -23,7 +24,14 @@ from pathlib import Path
 
 import dagster as dg
 
-from vo2max import export_dashboard, ingest_malaga, lab_simulator, load_bronze, zenodo_catalog
+from vo2max import (
+    export_dashboard,
+    ingest_physionet,
+    lab_simulator,
+    load_actes,
+    load_bronze,
+    zenodo_catalog,
+)
 from vo2max.config import (
     DBT_PROJECT_DIR,
     LAB_SCHEDULE_CRON,
@@ -34,10 +42,25 @@ from vo2max.config import (
 )
 
 
-@dg.asset(group_name="ingestione", description="File ufficiali PhysioNet verificati con SHA256.")
+@dg.asset(group_name="ingestione", description="File ufficiali PhysioNet (Malaga) verificati con SHA256.")
 def malaga_source_files(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
-    manifest = ingest_malaga.ingest()
+    manifest = ingest_physionet.ingest("malaga")
     return dg.MaterializeResult(metadata={name: f["sha256"][:12] for name, f in manifest["files"].items()})
+
+
+@dg.asset(group_name="ingestione", description="File ufficiali PhysioNet (ACTES) verificati con SHA256.")
+def actes_source_files(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
+    manifest = ingest_physionet.ingest("actes")
+    return dg.MaterializeResult(metadata={name: f["sha256"][:12] for name, f in manifest["files"].items()})
+
+
+@dg.asset(
+    group_name="bronze",
+    deps=[actes_source_files],
+    description="Seconda fonte: fotografia completa, ricaricata solo se i file cambiano.",
+)
+def bronze_actes(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
+    return dg.MaterializeResult(metadata={"esito": load_actes.load_actes()})
 
 
 @dg.asset(
@@ -71,7 +94,7 @@ def bronze_malaga(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
 
 @dg.asset(
     group_name="trasformazioni",
-    deps=[bronze_malaga],
+    deps=[bronze_malaga, bronze_actes],
     description="dbt build: modelli silver e gold + tutti i test di qualità.",
 )
 def dbt_silver_gold(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
@@ -112,9 +135,15 @@ def zenodo_datasets(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
 daily_lab_job = dg.define_asset_job(
     "giornata_di_laboratorio",
     selection=dg.AssetSelection.assets(
-        malaga_source_files, lab_delivery, bronze_malaga, dbt_silver_gold, dashboard_data
+        malaga_source_files,
+        lab_delivery,
+        bronze_malaga,
+        actes_source_files,
+        bronze_actes,
+        dbt_silver_gold,
+        dashboard_data,
     ),
-    description="Un 'giorno': nuovi test consegnati -> bronze -> silver/gold -> dashboard.",
+    description="Un 'giorno': nuovi test (+ verifica ACTES) -> bronze -> silver/gold -> dashboard.",
 )
 zenodo_job = dg.define_asset_job("catalogo_zenodo", selection=dg.AssetSelection.assets(zenodo_datasets))
 
@@ -123,6 +152,8 @@ defs = dg.Definitions(
         malaga_source_files,
         lab_delivery,
         bronze_malaga,
+        actes_source_files,
+        bronze_actes,
         dbt_silver_gold,
         dashboard_data,
         zenodo_datasets,

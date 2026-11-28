@@ -72,3 +72,53 @@ def raw_dir(tmp_path: Path) -> Path:
         w.writerow(SUBJECT_HEADER)
         w.writerows(subjects)
     return raw
+
+
+ACTES_MEASURE_HEADER = ["ID", "time", "RR", "VO2", "power"]
+ACTES_SUBJECT_HEADER = ["ID", "age", "Weight", "Height", "P_vt1", "P_vt2", "sport"]
+
+
+def synthetic_actes_test(athlete_id: int, weight: float, fitness: float):
+    """Cicloergometro come ACTES: riposo a tempo negativo, 3 min a 50 W, +15 W/min, recupero.
+
+    Una riga per battito (RR in ms), VO2 in L/min; fitness = VO2 max "vero" in mL/kg/min.
+    """
+    rows, t, hr_max = [], -60.0, 195.0
+    peak_w = 50 + 15 * 12  # 12 minuti di rampa
+    while t < 180 + 12 * 60 + 60:
+        if t < 0:
+            power = 0
+        elif t < 180:
+            power = 50
+        elif t < 180 + 12 * 60:
+            power = 50 + 15 * int((t - 180) // 60 + 1)
+        else:
+            power = 0  # recupero
+        frac = min(power / peak_w, 1.0) if power else 0.15
+        vo2_rel = 6 + (fitness - 6) * frac
+        hr = 70 + (hr_max - 70) * frac
+        rr = round(60000 / hr)
+        rows.append([athlete_id, round(t, 3), rr, round(vo2_rel * weight / 1000, 6), power])
+        t += rr / 1000
+    return rows, [athlete_id, 15, weight, 170, 100, 150, "fencing" if athlete_id == 1 else "kayak"]
+
+
+@pytest.fixture
+def actes_dir(tmp_path: Path) -> Path:
+    """Cartella 'raw' ACTES sintetica: 2 atleti (scherma 40, kayak 48 mL/kg/min)."""
+    raw = tmp_path / "raw_actes"
+    raw.mkdir()
+    measures, subjects = [], []
+    for athlete_id, weight, fitness in [(1, 60, 40), (2, 65, 48)]:
+        rows, subject = synthetic_actes_test(athlete_id, weight, fitness)
+        measures += rows
+        subjects.append(subject)
+    for name, header, data in [
+        ("test_measure.csv", ACTES_MEASURE_HEADER, measures),
+        ("subject-info.csv", ACTES_SUBJECT_HEADER, subjects),
+    ]:
+        with (raw / name).open("w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(header)
+            w.writerows(data)
+    return raw

@@ -10,6 +10,8 @@ In laboratorio, invece, il VO2 max si misura con un analizzatore di gas durante 
 Questo progetto prende **992 test massimali reali** (Università di Malaga, 857 atleti, 2008–2018), ricostruisce
 su ognuno la stima "tipo smartwatch" usando solo la parte facile del test, come farebbe un orologio, e la confronta
 con il valore misurato. Il tutto con una pipeline di dati incrementale, testata e orchestrata.
+Una seconda fonte (18 atleti adolescenti su cicloergometro, sport noto) entra nello stesso schema e mostra come la
+pipeline accoglie dati con forma diversa: battiti invece di respiri, watt invece di km/h.
 
 > La stima ricostruisce il **metodo** con formule scientifiche pubblicate (ACSM, Tanaka), non l'algoritmo
 > proprietario di un marchio.
@@ -35,6 +37,8 @@ con il valore misurato. Il tutto con una pipeline di dati incrementale, testata 
   (62–64 mL/kg/min, Tønnessen et al. 2013): sono soprattutto amatori, proprio il pubblico degli smartwatch.
   I valori di riferimento (calcio, ciclismo, triathlon, corsa) sono in [`dbt/seeds/sport_reference.csv`](dbt/seeds/sport_reference.csv),
   ognuno con DOI o PMID.
+- **Seconda fonte (ACTES):** adolescenti misurati su cicloergometro, mediana 52 mL/kg/min nel triathlon (2 atleti),
+  41,5 nel kayak (6), 35,0 nella scherma (10). Campioni piccoli: valgono come esempio, non come riferimento.
 
 La dashboard completa è in [`dashboard/index.html`](dashboard/index.html) (si apre con un doppio clic).
 
@@ -42,11 +46,12 @@ La dashboard completa è in [`dashboard/index.html`](dashboard/index.html) (si a
 
 ```mermaid
 flowchart LR
-    P[PhysioNet<br/>v1.0.1] -->|download + SHA256| R[data/raw]
+    P[PhysioNet Malaga<br/>v1.0.1] -->|download + SHA256| R[data/raw]
     R -->|laboratorio simulato<br/>N test al giorno| L[data/landing<br/>una cartella per test + _SUCCESS]
     L -->|caricamento incrementale| B[(bronze<br/>DuckDB)]
     L -.->|file non validi| Q[data/quarantine]
-    B -->|dbt incrementale| S[(silver<br/>pulizia segnale)]
+    A[PhysioNet ACTES<br/>v1.0.0] -->|download + SHA256<br/>fotografia completa| B
+    B -->|dbt incrementale| S[(silver<br/>schema comune, pulizia)]
     S -->|dbt| G[(gold<br/>VO2 max, stima, errore)]
     G --> D[dashboard]
     Z[API Zenodo] -->|settimanale, solo metadati| C[(catalogo)]
@@ -54,10 +59,11 @@ flowchart LR
 
 | Strato | Cosa contiene | Scelte chiave |
 |---|---|---|
-| **Fonte** | `ingest_malaga.py` | Versione del dataset fissata; ogni file verificato contro `SHA256SUMS.txt`; download atomico (`.part` + rename); manifest con la lineage |
+| **Fonti** | `ingest_physionet.py` | Una configurazione per fonte; versione del dataset fissata; ogni file verificato contro `SHA256SUMS.txt`; download atomico (`.part` + rename); manifest con la lineage |
 | **Arrivo** | `lab_simulator.py` | Il flusso è **simulato a partire da dati reali**: a ogni "giorno" vengono consegnati i prossimi N test. Il marcatore `_SUCCESS`, scritto per ultimo, impedisce di leggere consegne a metà |
 | **Bronze** | `load_bronze.py` | Valori invariati + metadati (file, impronta, run, ora). Schema validato con tipi espliciti; un test per transazione; registro che rende il caricamento **idempotente**; i file rotti vanno in **quarantena** senza fermare la pipeline |
-| **Silver** | `dbt/models/silver` | Modello **incrementale** (solo le righe nuove). Filtri di plausibilità; artefatti di FC rimossi (scarto > 20% dalla mediana locale); fasi del test (fine sforzo, recupero escluso); quarantena di qualità (test senza VO2) |
+| **Bronze ACTES** | `load_actes.py` | Fonte piccola e chiusa: **fotografia completa**, ricaricata solo se l'impronta dei file cambia, sostituita in una transazione |
+| **Silver** | `dbt/models/silver` | **Schema comune** alle due fonti (un adattatore per fonte: RR → FC, L/min → mL/min, velocità o potenza). Modello **incrementale** (solo le righe nuove). Filtri di plausibilità; artefatti di FC rimossi (scarto > 20% dalla mediana locale); fasi del test (fine sforzo, recupero escluso); quarantena di qualità (test senza VO2) |
 | **Gold** | `dbt/models/gold` | VO2 max misurato con 4 metodi; stima tipo smartwatch; confronto; diagnosi dell'equazione ACSM; posizione rispetto agli sport |
 | **Riferimento** | `dbt/seeds` | Valori di VO2 max per sport curati a mano da studi pubblicati (seed dbt versionato, con test sulla tracciabilità delle fonti) |
 | **Orchestrazione** | `definitions.py` | Dagster: grafo di asset, job giornaliero "giornata di laboratorio", job settimanale Zenodo, cadenza configurabile |
@@ -76,7 +82,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 nbstripout --install              # gli output dei notebook non entrano mai nei commit
 
-python -m vo2max.ingest_malaga    # scarica e verifica i dati da PhysioNet
+python -m vo2max.ingest_physionet # scarica e verifica i dati da PhysioNet (Malaga e ACTES)
 dagster dev                       # interfaccia su http://localhost:3000
 ```
 
@@ -86,6 +92,7 @@ fino alla dashboard. Senza Dagster, gli stessi passi a mano:
 ```bash
 python -m vo2max.lab_simulator --n 100
 python -m vo2max.load_bronze
+python -m vo2max.load_actes
 dbt build --project-dir dbt --profiles-dir dbt
 python -m vo2max.export_dashboard
 ```
@@ -122,6 +129,8 @@ ha un orologio con pochi dati.
 - **Il dataset non indica lo sport** praticato da ciascun atleta: il confronto con gli sport è di livello, non
   di disciplina. I valori di riferimento vengono da studi con ergometri diversi (tapis roulant o cicloergometro) e
   per la corsa femminile non è stato trovato un valore verificabile.
+- **ACTES non ha il sesso atleta per atleta** e ha una riga per battito: lì valgono solo i metodi basati sul tempo
+  (media di 30 secondi) e non la stima tipo smartwatch, che richiede la velocità di corsa.
 - **Flusso simulato.** I test arrivano "giorno per giorno" per mettere alla prova la pipeline incrementale; i dati
   sono quelli reali del laboratorio.
 
@@ -137,8 +146,11 @@ methods in a large cross-sectional study*. Research in Sports Medicine. https://
 Piattaforma (citazione richiesta da PhysioNet): Pollard T. et al. (2026). *PhysioNet as a global platform for
 biomedical research*. Nature Health. https://doi.org/10.1038/s44360-026-00096-z
 
-I dati sono distribuiti con la *PhysioNet Contributor Review Health Data License 1.5.0*. **Non sono inclusi in
-questo repository**: la pipeline li scarica dalla fonte ufficiale e ne verifica l'integrità. La dashboard contiene
+Seconda fonte: Chabert C., Mongin D., Hermand E., Collado A., Hue O. (2022). *Cardiorespiratory measurement from
+graded cycloergometer exercise testing* (version 1.0.0). PhysioNet. https://doi.org/10.13026/2qs3-kh43
+
+I dati di Malaga sono distribuiti con la *PhysioNet Contributor Review Health Data License 1.5.0*, quelli di ACTES
+con la *Open Data Commons Attribution License 1.0*. **Non sono inclusi in questo repository**: la pipeline li scarica dalla fonte ufficiale e ne verifica l'integrità. La dashboard contiene
 solo valori aggregati o derivati, senza identificativi.
 
 ## Struttura
@@ -153,6 +165,6 @@ dashboard/         modello HTML, dati aggregati, dashboard generata
 
 ## Prossimi passi
 
-- Due fonti aggiuntive nello schema silver comune: atleti adolescenti su cicloergometro (PhysioNet, ODC-By) e
-  giovani calciatori (Zenodo, CC BY 4.0). Lo schema ha già le colonne `source` ed `ergometer`.
+- Terza fonte nello schema comune: giovani calciatori su cicloergometro (Zenodo, CC BY 4.0, file Excel).
+- Sesso atleta per atleta per ACTES (la documentazione riporta solo il totale: 10 maschi, 8 femmine).
 - Valore di riferimento per la corsa femminile d'élite.

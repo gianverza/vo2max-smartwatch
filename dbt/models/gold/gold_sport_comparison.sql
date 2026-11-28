@@ -7,7 +7,7 @@ with ref as (
 ),
 
 lab as (
-    select sex, vo2max_lab from {{ ref('gold_vo2max_measured') }}
+    select sex, vo2max_lab from {{ ref('gold_vo2max_measured') }} where source = 'malaga'
 )
 
 select

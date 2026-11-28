@@ -13,6 +13,7 @@ PROJECT_ROOT = Path(os.environ.get("VO2_PROJECT_ROOT", Path(__file__).resolve().
 DATA_DIR = Path(os.environ.get("VO2_DATA_DIR", PROJECT_ROOT / "data"))
 
 RAW_MALAGA_DIR = DATA_DIR / "raw" / "malaga"  # copia della fonte ufficiale (verificata)
+RAW_ACTES_DIR = DATA_DIR / "raw" / "actes"  # seconda fonte: adolescenti su cicloergometro
 LANDING_MALAGA_DIR = DATA_DIR / "landing" / "malaga"  # dove il "laboratorio" deposita i test
 QUARANTINE_DIR = DATA_DIR / "quarantine" / "malaga"  # test rotti, messi da parte
 WAREHOUSE_PATH = Path(os.environ.get("VO2_WAREHOUSE", DATA_DIR / "warehouse.duckdb"))

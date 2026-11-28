@@ -8,5 +8,9 @@ sources:
         description: Un respiro per riga (fonte PhysioNet, Univ. Malaga).
       - name: malaga_subject
         description: Una riga per test con i dati dell'atleta.
+      - name: actes_measure
+        description: Un battito per riga (fonte PhysioNet ACTES, cicloergometro). Fotografia completa.
+      - name: actes_subject
+        description: Una riga per atleta, con lo sport praticato.
       - name: ingest_log
       - name: run_log

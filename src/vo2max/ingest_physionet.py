@@ -1,45 +1,77 @@
-"""Ingestione della fonte Malaga (PhysioNet) nello strato bronze.
+"""Ingestione delle fonti PhysioNet: download verificato con SHA256 nella cartella raw.
 
-Scarica i file del dataset dalla fonte ufficiale, verifica l'impronta SHA256 di ciascuno
-contro SHA256SUMS.txt pubblicato da PhysioNet e registra cosa è stato scaricato in un
-manifest JSON (lineage).
+Per ogni fonte scarica i file dalla versione FISSATA del dataset, verifica l'impronta SHA256 di
+ciascuno contro SHA256SUMS.txt pubblicato da PhysioNet e registra cosa è stato scaricato in un
+manifest JSON (lineage). Le fonti sono righe di configurazione (SOURCES): aggiungerne una non
+richiede codice nuovo, purché sia pubblicata su PhysioNet con il suo SHA256SUMS.txt.
 
 Proprietà:
 - Idempotente: un file già presente e integro non viene riscaricato.
 - Atomico: si scarica in un file temporaneo (.part) e lo si rinomina solo dopo la verifica,
   così in data/raw non compare mai un file a metà o corrotto.
-- Riproducibile: la versione del dataset è fissata (VERSION).
+- Riproducibile: la versione di ogni dataset è fissata.
 
-Uso (dalla cartella del progetto):  python -m vo2max.ingest_malaga
+Uso (dalla cartella del progetto):  python -m vo2max.ingest_physionet [malaga|actes|all]
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import logging
 import os
 import sys
 import urllib.request
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from vo2max.config import RAW_MALAGA_DIR
+from vo2max.config import RAW_ACTES_DIR, RAW_MALAGA_DIR
 
-DATASET = "treadmill-exercise-cardioresp"
-VERSION = "1.0.1"
-BASE_URL = f"https://physionet.org/files/{DATASET}/{VERSION}"
-FILES = ["subject-info.csv", "test_measure.csv"]
 CHECKSUMS_FILE = "SHA256SUMS.txt"
-
-RAW_DIR = RAW_MALAGA_DIR
-MANIFEST_PATH = RAW_DIR / "_manifest.json"
-
 CHUNK_SIZE = 1024 * 1024  # 1 MB: memoria costante qualunque sia la dimensione del file
 TIMEOUT_S = 60
 USER_AGENT = "vo2max-smartwatch-pipeline/0.1"
 
-log = logging.getLogger("ingest_malaga")
+log = logging.getLogger("ingest_physionet")
+
+
+@dataclass(frozen=True)
+class Source:
+    name: str
+    dataset: str
+    version: str
+    files: tuple[str, ...]
+    raw_dir: Path
+
+    @property
+    def base_url(self) -> str:
+        return f"https://physionet.org/files/{self.dataset}/{self.version}"
+
+    @property
+    def manifest_path(self) -> Path:
+        return self.raw_dir / "_manifest.json"
+
+
+SOURCES = {
+    # Test massimali su tapis roulant, Università di Malaga (licenza PhysioNet Contributor Review)
+    "malaga": Source(
+        "malaga",
+        "treadmill-exercise-cardioresp",
+        "1.0.1",
+        ("subject-info.csv", "test_measure.csv"),
+        RAW_MALAGA_DIR,
+    ),
+    # Atleti adolescenti su cicloergometro, Guadalupa (licenza ODC-By 1.0)
+    "actes": Source(
+        "actes",
+        "actes-cycloergometer-exercise",
+        "1.0.0",
+        ("subject-info.csv", "test_measure.csv"),
+        RAW_ACTES_DIR,
+    ),
+}
 
 
 class ChecksumMismatch(Exception):
@@ -56,13 +88,14 @@ def sha256_file(path: Path) -> str:
 
 
 def _open_url(url: str):
+    # urllib segue i redirect: alcuni dataset PhysioNet sono serviti da Amazon S3.
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     return urllib.request.urlopen(req, timeout=TIMEOUT_S)
 
 
-def fetch_official_checksums() -> dict[str, str]:
-    """Scarica SHA256SUMS.txt e lo trasforma in {nome_file: impronta}."""
-    with _open_url(f"{BASE_URL}/{CHECKSUMS_FILE}") as resp:
+def fetch_official_checksums(source: Source) -> dict[str, str]:
+    """Scarica SHA256SUMS.txt della fonte e lo trasforma in {nome_file: impronta}."""
+    with _open_url(f"{source.base_url}/{CHECKSUMS_FILE}") as resp:
         text = resp.read().decode("utf-8")
     checksums = {}
     for line in text.splitlines():
@@ -90,41 +123,40 @@ def download_verified(url: str, dest: Path, expected_sha256: str) -> None:
         tmp.unlink(missing_ok=True)
 
 
-def load_manifest() -> dict:
-    if MANIFEST_PATH.exists():
-        return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-    return {}
+def _load_manifest(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
-def save_manifest(manifest: dict) -> None:
-    tmp = MANIFEST_PATH.with_name(MANIFEST_PATH.name + ".part")
+def _save_manifest(path: Path, manifest: dict) -> None:
+    tmp = path.with_name(path.name + ".part")
     tmp.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, MANIFEST_PATH)
+    os.replace(tmp, path)
 
 
-def ingest() -> dict:
-    """Porta data/raw/malaga allo stato della versione VERSION. Restituisce il manifest."""
-    RAW_DIR.mkdir(parents=True, exist_ok=True)
-    checksums = fetch_official_checksums()
-    old_entries = load_manifest().get("files", {})
+def ingest(source_name: str = "malaga") -> dict:
+    """Porta la cartella raw della fonte allo stato della versione fissata. Restituisce il manifest."""
+    source = SOURCES[source_name]
+    source.raw_dir.mkdir(parents=True, exist_ok=True)
+    checksums = fetch_official_checksums(source)
+    old_entries = _load_manifest(source.manifest_path).get("files", {})
     entries = {}
 
-    for name in FILES:
+    for name in source.files:
         if name not in checksums:
             raise KeyError(f"{name} non è elencato in {CHECKSUMS_FILE}: la fonte è cambiata?")
         expected = checksums[name]
-        dest = RAW_DIR / name
-        url = f"{BASE_URL}/{name}"
+        dest = source.raw_dir / name
+        url = f"{source.base_url}/{name}"
 
         if dest.exists() and sha256_file(dest) == expected:
-            log.info("%s: già presente e integro, salto", name)
+            log.info("%s/%s: già presente e integro, salto", source.name, name)
             # Manteniamo la data del download originale: rieseguire non cambia il manifest.
             entry = old_entries.get(name) or {"downloaded_at": None}
         else:
             reason = "corrotto o diverso" if dest.exists() else "mancante"
-            log.info("%s: %s, scarico da %s", name, reason, url)
+            log.info("%s/%s: %s, scarico da %s", source.name, name, reason, url)
             download_verified(url, dest, expected)
-            log.info("%s: scaricato e verificato", name)
+            log.info("%s/%s: scaricato e verificato", source.name, name)
             entry = {"downloaded_at": datetime.now(UTC).isoformat(timespec="seconds")}
 
         entries[name] = {
@@ -136,23 +168,28 @@ def ingest() -> dict:
 
     manifest = {
         "source": "PhysioNet",
-        "dataset": DATASET,
-        "version": VERSION,
-        "checksums_url": f"{BASE_URL}/{CHECKSUMS_FILE}",
+        "dataset": source.dataset,
+        "version": source.version,
+        "checksums_url": f"{source.base_url}/{CHECKSUMS_FILE}",
         "files": entries,
     }
-    save_manifest(manifest)
+    _save_manifest(source.manifest_path, manifest)
     return manifest
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Scarica e verifica le fonti PhysioNet")
+    parser.add_argument("source", nargs="?", default="all", choices=[*SOURCES, "all"])
+    args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    names = list(SOURCES) if args.source == "all" else [args.source]
     try:
-        ingest()
+        for name in names:
+            ingest(name)
     except Exception as exc:  # errore chiaro e codice di uscita != 0 per l'orchestratore
         log.error("Ingestione fallita: %s", exc)
         return 1
-    log.info("Ingestione completata: %s", MANIFEST_PATH)
+    log.info("Ingestione completata: %s", ", ".join(names))
     return 0
 
 

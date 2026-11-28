@@ -96,6 +96,34 @@ CREATE TABLE IF NOT EXISTS bronze.run_log (
     quarantined INTEGER,
     skipped INTEGER
 );
+
+-- Seconda fonte (ACTES, cicloergometro): una riga per BATTITO cardiaco, valori invariati.
+CREATE TABLE IF NOT EXISTS bronze.actes_measure (
+    ID INTEGER, "time" DOUBLE, RR INTEGER, VO2 DOUBLE, power INTEGER,
+    _row_number INTEGER,
+    _source_file VARCHAR,
+    _file_sha256 VARCHAR,
+    _run_id VARCHAR,
+    _ingested_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS bronze.actes_subject (
+    ID INTEGER, age INTEGER, Weight DOUBLE, Height INTEGER, P_vt1 INTEGER, P_vt2 INTEGER, sport VARCHAR,
+    _source_file VARCHAR,
+    _file_sha256 VARCHAR,
+    _run_id VARCHAR,
+    _ingested_at TIMESTAMPTZ
+);
+
+-- Registro dei file caricati come fotografia completa (fonti piccole e statiche).
+CREATE TABLE IF NOT EXISTS bronze.file_log (
+    source VARCHAR,
+    file_name VARCHAR,
+    file_sha256 VARCHAR,
+    rows_loaded INTEGER,
+    run_id VARCHAR,
+    loaded_at TIMESTAMPTZ
+);
 """
 
 

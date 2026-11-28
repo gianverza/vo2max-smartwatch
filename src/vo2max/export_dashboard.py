@@ -46,15 +46,24 @@ def build(con: duckdb.DuckDBPyConnection) -> dict:
         con,
         """
         SELECT
-            (SELECT count(*) FROM silver.silver_subject)                  AS tests,
-            (SELECT count(DISTINCT athlete_id) FROM silver.silver_subject) AS athletes,
-            (SELECT count(*) FROM silver.silver_measure)                  AS breaths,
-            (SELECT count(*) FROM silver.silver_quarantine_tests)         AS quarantined,
-            (SELECT count(*) FROM gold.gold_vo2max_measured)              AS measured,
-            (SELECT count(*) FROM gold.gold_vo2max_comparison)            AS estimated,
-            (SELECT sum(n_hr_removed) FROM silver.silver_test_summary)    AS hr_artifacts_removed
+            (SELECT count(*) FROM silver.silver_subject WHERE source = 'malaga') AS tests,
+            (SELECT count(DISTINCT athlete_id) FROM silver.silver_subject
+             WHERE source = 'malaga') AS athletes,
+            (SELECT count(*) FROM silver.silver_measure WHERE source = 'malaga') AS breaths,
+            (SELECT count(*) FROM silver.silver_quarantine_tests) AS quarantined,
+            (SELECT count(*) FROM gold.gold_vo2max_measured WHERE source = 'malaga') AS measured,
+            (SELECT count(*) FROM gold.gold_vo2max_comparison) AS estimated,
+            (SELECT sum(n_hr_removed) FROM silver.silver_test_summary) AS hr_artifacts_removed,
+            (SELECT count(*) FROM silver.silver_subject) AS tests_all_sources,
+            (SELECT count(DISTINCT source) FROM silver.silver_subject) AS sources
     """,
     )
+    # Seconda fonte: adolescenti su cicloergometro, sport noto atleta per atleta.
+    data["actes"] = {
+        "by_sport": _rows(con, "SELECT * FROM gold.gold_actes_by_sport"),
+        "tests": _one(con, "SELECT count(*) AS n FROM silver.silver_subject WHERE source = 'actes'")["n"],
+        "beats": _one(con, "SELECT count(*) AS n FROM silver.silver_measure WHERE source = 'actes'")["n"],
+    }
     data["quarantine_reasons"] = _rows(
         con,
         """
@@ -149,7 +158,7 @@ def build(con: duckdb.DuckDBPyConnection) -> dict:
             round(100.0 * avg(CASE WHEN greatest(vo2max_breath_max, vo2max_breaths_15,
                   vo2max_seconds_30, vo2max_last_10) - least(vo2max_breath_max, vo2max_breaths_15,
                   vo2max_seconds_30, vo2max_last_10) >= 3 THEN 1 ELSE 0 END), 1) AS pct_spread_3
-        FROM gold.gold_vo2max_measured
+        FROM gold.gold_vo2max_measured WHERE source = 'malaga'
     """,
     )
 
@@ -170,7 +179,7 @@ def build(con: duckdb.DuckDBPyConnection) -> dict:
                round(median(vo2max_lab), 1)              AS median,
                round(quantile_cont(vo2max_lab, 0.75), 1) AS q3,
                round(quantile_cont(vo2max_lab, 0.90), 1) AS p90
-        FROM gold.gold_vo2max_measured GROUP BY sex ORDER BY sex DESC
+        FROM gold.gold_vo2max_measured WHERE source = 'malaga' GROUP BY sex ORDER BY sex DESC
     """,
     )
 
