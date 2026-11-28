@@ -1,5 +1,7 @@
 # Cosa c'è davvero dietro il VO2 max del tuo smartwatch?
 
+[![CI](https://github.com/gianverza/vo2max-smartwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/gianverza/vo2max-smartwatch/actions/workflows/ci.yml)
+
 **L'ho chiesto a 575.087 respiri.**
 
 Gli orologi sportivi mostrano un "VO2 max" senza misurare un solo respiro: lo stimano da battiti e velocità.
