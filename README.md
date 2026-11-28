@@ -40,7 +40,8 @@ pipeline accoglie dati con forma diversa: battiti invece di respiri, watt invece
 - **Seconda fonte (ACTES):** adolescenti misurati su cicloergometro, mediana 52 mL/kg/min nel triathlon (2 atleti),
   41,5 nel kayak (6), 35,0 nella scherma (10). Campioni piccoli: valgono come esempio, non come riferimento.
 
-La dashboard completa è in [`dashboard/index.html`](dashboard/index.html) (si apre con un doppio clic).
+**[Apri la dashboard →](https://gianverza.github.io/vo2max-smartwatch/dashboard/)** (generata dalla pipeline:
+[`dashboard/index.html`](dashboard/index.html))
 
 ## Architettura
 
