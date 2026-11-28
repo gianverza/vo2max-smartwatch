@@ -8,3 +8,5 @@
 # la dashboard è generata da export_dashboard.py, il modello è presentazione, non pipeline
 dashboard/index.html linguist-generated=true
 dashboard/template.html linguist-documentation=true
+# I modelli dbt sono codice SQL: Linguist di default considera SQL un formato dati e non lo conta
+*.sql linguist-detectable=true
